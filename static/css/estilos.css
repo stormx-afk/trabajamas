@@ -630,3 +630,107 @@ body { background: var(--fondo-claro); }
   border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; font-size: .93rem;
   box-shadow: 0 6px 16px rgba(15,34,68,.1); }
 .sesion-activa form { margin: 0; }
+
+.datos-oficiales.compacto div { grid-template-columns: 130px 1fr; }
+.revision-oferta .casilla { display: flex; gap: 10px; align-items: flex-start; }
+.revision-oferta .casilla input { margin-top: 5px; }
+
+
+/* ===== v12: tipografía y portada más elegantes =====
+   Títulos: Playfair Display (serif elegante). Textos: Inter (legible). Ambas con licencia SIL OFL, servidas desde
+   /static/fuentes (no dependen de servicios externos). */
+@font-face { font-family: "Playfair Display"; src: url("../fuentes/playfair-display-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Playfair Display"; src: url("../fuentes/playfair-display-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Playfair Display"; src: url("../fuentes/playfair-display-latin-500-italic.woff2") format("woff2"); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../fuentes/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../fuentes/inter-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../fuentes/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root { --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+        --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+h1 { font-family: var(--serif); font-weight: 600; letter-spacing: .005em; }
+.logo { font-family: var(--serif); font-weight: 600; letter-spacing: .06em; font-size: 1.45rem; color: var(--azul-osc); }
+.boton { font-weight: 600; letter-spacing: .01em; }
+
+/* Portada */
+.hero2 { min-height: 660px; background: #f4f6fa; }
+.hero2::after { background: linear-gradient(90deg, rgba(255,255,255,.97) 0%, rgba(255,255,255,.93) 40%,
+  rgba(255,255,255,.45) 58%, rgba(255,255,255,0) 72%); }
+.hero2-contenido { padding: 48px 24px 54px; }
+.antetitulo { font-family: var(--sans); font-size: .78rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--acento); margin: 0 0 10px; }
+.hero2 .marca-grande { font-family: var(--serif); font-weight: 600; font-size: clamp(2.5rem, 4.6vw, 3.6rem);
+  letter-spacing: .08em; color: var(--azul-osc); line-height: 1; margin: 0 0 12px; }
+.hero2 .marca-grande span { color: var(--acento); margin-left: .12em; font-weight: 500; }
+.eslogan { font-family: var(--serif); font-style: italic; font-weight: 500; font-size: clamp(1.35rem, 2.3vw, 1.75rem);
+  color: var(--azul); margin: 0 0 12px; padding: 0 0 12px; display: block; max-width: 560px; }
+.eslogan::after { right: auto; width: 72px; height: 2px; background: var(--acento); }
+.frase-portada { font-size: 1.02rem; line-height: 1.6; color: #4a5160; max-width: 540px; margin: 0 0 26px; }
+.paneles-acceso { grid-template-columns: repeat(2, minmax(0, 290px)); gap: 20px; }
+.panel-acceso { border-radius: 14px; border: 1px solid #e4e8ef; box-shadow: 0 18px 40px -18px rgba(15,34,68,.28); }
+.panel-cabecera { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; letter-spacing: .02em; padding: 13px 16px;
+  justify-content: flex-start; gap: 10px; }
+.panel-cabecera svg { opacity: .9; }
+.panel-cuerpo { padding: 18px 18px 16px; }
+.campo-icono { border-color: #dde2ea; border-radius: 9px; }
+.campo-icono input { font-size: .97rem; }
+.panel-acceso .boton { border-radius: 9px; padding: 11px 14px; font-size: .97rem; }
+.panel-nota { font-size: .8rem; line-height: 1.5; }
+.beneficios { padding-top: 34px; gap: 28px; }
+.beneficios b { font-family: var(--serif); font-weight: 600; font-size: 1.08rem; color: var(--azul-osc); }
+.beneficios svg { border-radius: 50%; padding: 11px; }
+.sesion-activa { font-size: .9rem; }
+@media (max-width: 860px) {
+  .hero2-contenido { padding: 22px 18px 30px; margin-top: 0; }
+  .hero2 .marca-grande { padding: 0; background: none; box-shadow: none; font-size: 2.5rem; }
+  .antetitulo { margin-top: 4px; font-size: .7rem; letter-spacing: .14em; }
+  .paneles-acceso { grid-template-columns: 1fr; }
+}
+
+.revision-oferta { padding: 14px 16px; margin-bottom: 10px; }
+.datos-revision { margin: 4px 0 10px; }
+.datos-revision summary { cursor: pointer; color: var(--azul); font-size: .9rem; font-weight: 500; }
+.datos-revision[open] summary { margin-bottom: 8px; }
+
+/* ===== v12.1: marca más cuidada, signo + más notorio y paneles más compactos ===== */
+.logo span, .hero2 .marca-grande span {
+  font-family: var(--sans); font-weight: 700; color: var(--acento);
+  display: inline-block; transform: translateY(-.04em); }
+.logo span { font-size: 1.15em; margin-left: .12em; }
+.hero2 .marca-grande { font-size: clamp(2.4rem, 4.3vw, 3.4rem); letter-spacing: .1em;
+  text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.hero2 .marca-grande span { font-size: 1.12em; margin-left: .06em; line-height: .8;
+  text-shadow: 0 2px 10px rgba(125,29,44,.25); }
+/* Paneles más pequeños */
+.paneles-acceso { grid-template-columns: repeat(2, minmax(0, 248px)); gap: 16px; }
+.panel-acceso { border-radius: 12px; }
+.panel-cabecera { font-size: 1rem; padding: 10px 14px; gap: 8px; }
+.panel-cabecera svg { width: 18px; height: 18px; }
+.panel-cuerpo { padding: 14px 14px 12px; }
+.campo-icono { margin-bottom: 9px; padding: 0 10px; gap: 8px; }
+.campo-icono svg { width: 18px; height: 18px; }
+.campo-icono input { padding: 9px 0 !important; font-size: .92rem; }
+.panel-acceso .boton { padding: 9px 12px; font-size: .92rem; }
+.panel-nota { font-size: .76rem; margin-top: 9px; }
+@media (max-width: 860px) {
+  .paneles-acceso { grid-template-columns: 1fr; max-width: 360px; }
+  .hero2 .marca-grande { font-size: 2.4rem; }
+}
+
+/* ===== v12.2: marca TRABAJA+ con letra tipo Arial Black (Archivo Black, licencia SIL OFL) ===== */
+@font-face { font-family: "Archivo Black"; src: url("../fuentes/archivo-black-latin-400-normal.woff2") format("woff2");
+  font-weight: 400; font-display: swap; }
+:root { --marca: "Archivo Black", "Arial Black", "Arial Bold", sans-serif; }
+.logo, .hero2 .marca-grande { font-family: var(--marca); font-weight: 400; letter-spacing: .02em; }
+.logo { font-size: 1.35rem; color: var(--azul-osc); }
+.hero2 .marca-grande { font-size: clamp(2.3rem, 4.1vw, 3.25rem); color: var(--azul-osc); text-shadow: none; }
+.logo span, .hero2 .marca-grande span { font-family: var(--marca); font-weight: 400; color: var(--acento);
+  margin-left: .1em; transform: translateY(-.02em); }
+.logo span { font-size: 1.1em; }
+.hero2 .marca-grande span { font-size: 1.08em; text-shadow: 0 3px 12px rgba(125,29,44,.28); }
+@media (max-width: 860px) { .hero2 .marca-grande { font-size: 2.3rem; } }
+
+/* ===== v12.3: eslogan también con la letra de la marca (tipo Arial Black); sin párrafo de descripción ===== */
+.eslogan { font-family: var(--marca); font-style: normal; font-weight: 400; letter-spacing: .01em;
+  font-size: clamp(1.15rem, 2vw, 1.5rem); color: var(--acento); line-height: 1.25; margin: 2px 0 26px; padding-bottom: 12px; }
+@media (max-width: 860px) { .eslogan { font-size: 1.2rem; margin-bottom: 22px; } }

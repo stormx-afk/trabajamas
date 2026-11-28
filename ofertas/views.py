@@ -63,7 +63,7 @@ def inicio_postulante(request):
     from .catalogos import CIUDADES
     u = request.user
     perfil = getattr(u, "perfil", None)
-    vigentes = Oferta.objects.vigentes().select_related("empresa", "distrito__provincia__departamento") \
+    vigentes = Oferta.objects.visibles().select_related("empresa", "distrito__provincia__departamento") \
         .prefetch_related("tipos_empleo")
     ya = set(u.postulaciones.exclude(estado="retirada").values_list("oferta_id", flat=True))
     ultimas = list(vigentes.order_by("-creada")[:6])
@@ -107,7 +107,7 @@ def _lista(request):
     rubro, tipo de empleo, jornada, modalidad y texto. Si la petición viene del JavaScript
     de la página, solo devuelve el bloque de resultados para actualizarlo sin recargar."""
     form = FiltroForm(request.GET or None)
-    ofertas = (Oferta.objects.vigentes()
+    ofertas = (Oferta.objects.visibles()
                .select_related("empresa", "distrito__provincia__departamento")
                .prefetch_related("tipos_empleo"))
     hay_filtros = False
@@ -134,9 +134,9 @@ def _lista(request):
         if d.get("nivel_estudios"):
             ofertas = ofertas.filter(nivel_estudios=d["nivel_estudios"])
         if d.get("confirmacion") == "confirmado":
-            ofertas = ofertas.filter(Q(empresa__isnull=True) | Q(empresa__verificada=True))
+            ofertas = ofertas.filter(estado=Oferta.Estado.PUBLICADA)
         elif d.get("confirmacion") == "por_confirmar":
-            ofertas = ofertas.filter(empresa__verificada=False)
+            ofertas = ofertas.filter(estado=Oferta.Estado.REVISION)
         if d["distrito"]:
             ofertas = ofertas.filter(distrito_id=d["distrito"])
         elif d["provincia"]:
@@ -214,7 +214,7 @@ def detalle(request, pk):
         # El panel del empleador solo muestra sus propias publicaciones.
         messages.info(request, "Como empleador solo puedes ver tus propias publicaciones.")
         return redirect("ofertas:panel_empleador")
-    if not oferta.vigente and not es_duenio and not u.es_moderador:
+    if not oferta.visible and not es_duenio and not u.es_moderador:
         messages.info(request, "Esa oferta ya no está disponible.")
         return redirect("ofertas:lista")
     if u.es_joven:
@@ -228,9 +228,9 @@ def detalle(request, pk):
 def postular(request, pk):
     """Postulación (RF4). Pide solo lo necesario según el tipo de puesto."""
     from cuentas.documentos import guardar_documento
-    oferta = get_object_or_404(Oferta.objects.vigentes(), pk=pk)
+    oferta = get_object_or_404(Oferta.objects.visibles(), pk=pk)
     if not oferta.confirmada:
-        messages.warning(request, "Esta oferta está POR CONFIRMAR: podrás postular cuando se valide al empleador.")
+        messages.warning(request, "Esta oferta está POR CONFIRMAR: podrás postular cuando el moderador la apruebe.")
         return redirect(oferta)
     previa = oferta.postulaciones.filter(joven=request.user).first()
     if previa and previa.estado != Postulacion.Estado.RETIRADA:
@@ -338,6 +338,7 @@ def panel_empleador(request):
     resumen = {
         "publicadas": len(ofertas),
         "activas": sum(1 for o in ofertas if o.estado == Oferta.Estado.PUBLICADA and o.fecha_vencimiento >= hoy),
+        "pendientes_revision": sum(1 for o in ofertas if o.estado == Oferta.Estado.REVISION),
         "postulantes": posts.values("joven").distinct().count(),
         "interesados": empresa.ofertas.aggregate(n=Count("vistas__usuario", distinct=True))["n"],
         "pendientes": posts.filter(estado="enviada").count(),
@@ -387,7 +388,10 @@ def eliminar(request, pk):
 
 
 def aplicar_moderacion(oferta):
-    """Pasa la oferta por el moderador con IA y actúa según su decisión."""
+    """Revisión automática de contenido (IA o reglas de demostración) + envío al moderador.
+    La revisión automática NUNCA confirma una oferta: solo decide si mientras tanto se muestra como POR CONFIRMAR
+    (contenido sin señales de riesgo) o si se oculta hasta que el moderador la vea (contenido sospechoso).
+    La aprobación final (CONFIRMADO) o el rechazo los decide siempre el moderador."""
     from cuentas.models import Usuario
     from django.db.models import Q as _Q
     from django.utils import timezone as tz
@@ -395,24 +399,16 @@ def aplicar_moderacion(oferta):
     r = moderar(oferta)
     oferta.ia_decision, oferta.ia_motivos, oferta.ia_riesgo = r.decision, "\n".join(r.motivos), r.riesgo
     oferta.ia_revisada_en = tz.now()
-    if r.decision == "aprobar":
-        oferta.estado, oferta.motivo_rechazo, oferta.fecha_revision, oferta.revisado_por = \
-            Oferta.Estado.PUBLICADA, "", tz.now(), None
-    elif r.decision == "rechazar":
-        oferta.estado = Oferta.Estado.RECHAZADA
-        oferta.motivo_rechazo = ("; ".join(r.motivos) or "No cumple las reglas de publicación.")[:300]
-        oferta.fecha_revision, oferta.revisado_por = tz.now(), None
-    else:
-        oferta.estado = Oferta.Estado.REVISION
+    oferta.estado = Oferta.Estado.REVISION
+    oferta.enviada_en = tz.now()
+    oferta.revisado_por, oferta.fecha_revision, oferta.motivo_rechazo = None, None, ""
     oferta.save()
-    registrar(None, f"Moderación automática: {r.decision}", oferta, f"Riesgo {r.riesgo}. " + "; ".join(r.motivos))
-    if r.decision == "revisar":
-        for mod in Usuario.objects.filter(_Q(rol="moderador") | _Q(is_staff=True), is_active=True):
-            notificar(mod, f"Oferta pendiente de revisión: «{oferta.titulo}» ({oferta.empleador}).",
-                      reverse("gestion:panel"))
-    elif r.decision == "rechazar" and oferta.empresa:
-        notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» fue rechazada: {oferta.motivo_rechazo}",
-                  reverse("ofertas:panel_empleador"), asunto="Tu oferta necesita cambios")
+    registrar(None, f"Revisión automática: {r.decision} (pendiente del moderador)", oferta,
+              f"Riesgo {r.riesgo}. " + "; ".join(r.motivos))
+    aviso = "con observaciones de la revisión automática" if r.decision != "aprobar" else "sin observaciones"
+    for mod in Usuario.objects.filter(_Q(rol="moderador") | _Q(is_staff=True), is_active=True):
+        notificar(mod, f"Nueva oferta pendiente de revisión ({aviso}): «{oferta.titulo}» de {oferta.empleador}.",
+                  reverse("gestion:panel"))
     return r
 
 
@@ -430,24 +426,14 @@ def publicar(request, pk=None):
         o.save()
         form.save_m2m()
         registrar(request.user, "Editó oferta" if pk else "Publicó oferta", o)
-        aplicar_moderacion(o)
-        empresa = o.empresa
-        from django.conf import settings as conf
-        if (o.estado == Oferta.Estado.PUBLICADA and conf.MODO_DEMO and not empresa.verificada
-                and empresa.validada_en):
-            # Validación automática de DEMOSTRACIÓN: su RUC/DNI ya se validó con SUNAT/RENIEC al registrarse.
-            empresa.verificar(automatica=True)
-            registrar(None, "Validación automática de demostración", empresa, "Empleador con RUC/DNI validado")
-        if o.estado == Oferta.Estado.PUBLICADA and o.confirmada:
-            messages.success(request, "¡Oferta CONFIRMADA! Ya la ven los postulantes y pueden postular."
-                             + (" (Validación automática de demostración.)" if empresa.verificacion_automatica else ""))
-        elif o.estado == Oferta.Estado.PUBLICADA:
-            messages.info(request, "Tu oferta pasó la revisión de contenido y ya la ven los postulantes como "
-                                   "POR CONFIRMAR. Podrán postular cuando un moderador valide tu negocio.")
-        elif o.estado == Oferta.Estado.RECHAZADA:
-            messages.error(request, "La revisión automática rechazó la oferta. Revisa el motivo, corrígela y envíala de nuevo.")
+        r = aplicar_moderacion(o)
+        if r.decision == "aprobar":
+            messages.success(request, "Tu oferta fue enviada al moderador (Pendiente de revisión). Mientras la revisa, "
+                                      "los postulantes la ven como POR CONFIRMAR; cuando la apruebe pasará a CONFIRMADO "
+                                      "y podrán postular.")
         else:
-            messages.info(request, "Tu oferta quedó pendiente: un moderador la revisará pronto.")
+            messages.info(request, "Tu oferta quedó Pendiente de revisión. La revisión automática encontró observaciones, "
+                                   "así que no se mostrará a los postulantes hasta que el moderador la revise.")
         return redirect("ofertas:panel_empleador")
     from django.conf import settings as conf
     from .moderacion_ia import ia_activa

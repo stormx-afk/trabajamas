@@ -278,3 +278,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 })();
+
+
+/* Panel del moderador: marcar todas las ofertas sin observaciones */
+(function () {
+  var todas = document.querySelector("[data-marcar-todas]");
+  if (!todas) return;
+  todas.addEventListener("change", function () {
+    document.querySelectorAll("[data-aprobable]").forEach(function (c) { c.checked = todas.checked; });
+  });
+})();

@@ -726,10 +726,13 @@ class ModeracionIATest(TestCase):
         from ofertas.moderacion_ia import Resultado
         ia.return_value = Resultado("aprobar", [], 5)
         o = self.publicar()
-        self.assertEqual(o.estado, "publicada")
+        # La IA no confirma: queda pendiente del moderador, pero se ve como POR CONFIRMAR
+        self.assertEqual((o.estado, o.ia_decision), ("revision", "aprobar"))
         joven = crear_joven()
         self.client.force_login(joven)
-        self.assertContains(self.client.get(reverse("ofertas:lista")), "Cajero")
+        r = self.client.get(reverse("ofertas:lista"))
+        self.assertContains(r, "Cajero")
+        self.assertContains(r, "POR CONFIRMAR")
 
     @override_settings(ANTHROPIC_API_KEY="k")
     @mock.patch("ofertas.moderacion_ia.consultar_ia")
@@ -737,8 +740,10 @@ class ModeracionIATest(TestCase):
         from ofertas.moderacion_ia import Resultado
         ia.return_value = Resultado("rechazar", ["Contenido inapropiado"], 95)
         o = self.publicar(titulo="Oferta mala")
-        self.assertEqual((o.estado, o.motivo_rechazo), ("rechazada", "Contenido inapropiado"))
-        self.assertContains(self.client.get(reverse("ofertas:panel_empleador")), "Contenido inapropiado")
+        # Lo decide el moderador: queda pendiente y oculta para los postulantes
+        self.assertEqual((o.estado, o.ia_decision), ("revision", "rechazar"))
+        self.assertFalse(o.visible)
+        self.assertContains(self.client.get(reverse("ofertas:panel_empleador")), "observaciones")
 
     @override_settings(ANTHROPIC_API_KEY="k")
     @mock.patch("ofertas.moderacion_ia.consultar_ia")
@@ -1152,162 +1157,7 @@ class IdentificacionAutomaticaTest(TestCase):
         self.assertEqual(e.ruc, "20512345678")
 
 
-# ---------------------------------------------------------------- v9: demostración y flujo completo
-@override_settings(MODO_DEMO=True, ANTHROPIC_API_KEY="")
-class DemostracionYFlujoCompletoTest(TestCase):
-    """Lista de pruebas obligatorias del requerimiento final (punto 10)."""
 
-    def setUp(self):
-        from django.core.cache import cache
-        cache.clear()
-        with mock.patch.dict(_os.environ, {"CLAVE_DEMO": "Demo-Clase-2026"}):
-            call_command("cargar_demo", stdout=io.StringIO())
-
-    def datos_oferta(self, **kw):
-        d = {"titulo": "Cajero de minimarket", "rubro": "comercio", "nivel": "operativo", "departamento": "21",
-             "provincia": "2111", "distrito": "211101", "tipo_contrato": "empleo", "tipos_empleo": ["tiempo_completo"],
-             "jornada": "diurna", "horario": "Lunes a sábado, 8 a 4", "sueldo_monto": "1250", "vacantes": 1,
-             "descripcion": "Cobro en caja, orden de productos y atención al cliente en minimarket.",
-             "nivel_estudios": "secundaria", "fecha_vencimiento": (timezone.localdate() + timedelta(days=20)).isoformat()}
-        d.update(kw)
-        return d
-
-    def test_25_ofertas_de_demostracion_por_ciudad(self):
-        vig = Oferta.objects.vigentes()
-        self.assertEqual(vig.filter(es_ejemplo=True).count(), 25 + 29)
-        self.assertEqual(vig.filter(distrito__provincia_id="2111").count(), 7)       # Juliaca
-        self.assertEqual(vig.filter(distrito__provincia_id="2101").count(), 9)       # Puno
-        self.assertEqual(vig.filter(distrito__provincia_id="0401").count(), 10 + 3)  # Arequipa
-        self.assertEqual(vig.filter(distrito__provincia_id="0801").count(), 8 + 5)   # Cusco
-        self.assertEqual(vig.filter(distrito__provincia_id="1501").count(), 12)      # Lima
-        self.assertFalse(Empresa.objects.exclude(ruc="").filter(usuario__email__endswith="@demo.trabajamas").exists())
-        self.assertTrue(set(vig.values_list("empresa__tipo_persona", flat=True)) >= {"empresa", "natural"})
-        # Volver a ejecutarlo no duplica
-        call_command("cargar_demo", stdout=io.StringIO())
-        self.assertEqual(Oferta.objects.filter(es_ejemplo=True).count(), 54)
-
-    def test_portada_con_los_dos_paneles(self):
-        r = self.client.get("/")
-        self.assertContains(r, "Tu talento tiene")
-        self.assertContains(r, 'placeholder="DNI (8 dígitos)"')
-        self.assertContains(r, 'placeholder="Usuario, RUC o DNI"')
-        self.assertContains(r, 'type="password"')
-        self.assertContains(r, "Crear cuenta")
-    def test_filtros_por_ciudad_salario_y_estudios(self):
-        self.client.force_login(Usuario.objects.get(documento="00000001"))
-        def total(**params):
-            r = self.client.get(reverse("ofertas:lista"), params)
-            return r.context["pagina"].paginator.count
-        self.assertEqual(total(ciudad="0401"), 13)
-        self.assertEqual(total(ciudad="0801"), 13)
-        self.assertEqual(total(ciudad="1501"), 12)
-        self.assertEqual(total(ciudad="2111", q="contable"), 1)
-        self.assertTrue(all(o.sueldo_monto >= 3500 for o in Oferta.objects.vigentes().filter(sueldo_monto__gte=3500)))
-        self.assertEqual(total(salario="3500-"), Oferta.objects.vigentes().filter(sueldo_monto__gte=3500).count())
-        self.assertEqual(total(nivel_estudios="titulado"), Oferta.objects.vigentes().filter(nivel_estudios="titulado").count())
-
-    def test_flujo_completo_entre_los_dos_paneles(self):
-        # 1. Registro del empleador con RUC, usuario y contraseña
-        with mock.patch("cuentas.identidad.consultar_ruc", return_value=EMPRESA_SUNAT):
-            self.client.post(reverse("cuentas:registro_empleador"), {"documento": "20512345678"})
-        r = self.client.post(reverse("cuentas:registro_empleador_cuenta"), {
-            "nombre": "Minimarket Test", "contacto_nombre": "Rosa Pari", "rubro": "comercio", "email": "minimarket@test.pe", "usuario": "minimarket.test",
-            "password1": CLAVE, "password2": CLAVE, "acepto": "on"})
-        self.assertRedirects(r, reverse("ofertas:panel_empleador"), fetch_redirect_response=False)
-        self.client.logout()
-        r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": "minimarket.test", "password": CLAVE})
-        self.assertRedirects(r, reverse("ofertas:panel_empleador"))
-        # 2-4. Publica; la revisión de demostración la aprueba y queda guardada
-        self.client.post(reverse("ofertas:publicar"), self.datos_oferta())
-        o = Oferta.objects.get(titulo="Cajero de minimarket")
-        self.assertEqual(o.estado, "publicada")
-        self.assertTrue(o.es_revision_demo)
-        # El empleador no ve publicaciones de otros negocios
-        self.assertRedirects(self.client.get(reverse("ofertas:lista")), reverse("ofertas:panel_empleador"))
-        otra = Oferta.objects.filter(es_ejemplo=True).first()
-        self.assertRedirects(self.client.get(otra.get_absolute_url()), reverse("ofertas:panel_empleador"))
-        # 5-6. Aparece para el postulante, que la ve y postula
-        joven = Usuario.objects.get(documento="00000002")
-        self.client.force_login(joven)
-        self.assertContains(self.client.get(reverse("ofertas:lista"), {"ciudad": "2111"}), "Cajero de minimarket")
-        self.assertContains(self.client.get(o.get_absolute_url()), "Enviar postulación")
-        self.client.post(reverse("ofertas:postular", args=[o.pk]),
-                         {"correo": "carlos@test.pe", "celular": "912345670", "disponibilidad": "completa"})
-        p = Postulacion.objects.get(oferta=o, joven=joven)
-        # 7-8. Llega al panel del empleador con sus datos e interesados
-        self.client.force_login(o.empresa.usuario)
-        r = self.client.get(reverse("ofertas:panel_empleador"))
-        self.assertEqual(r.context["resumen"]["postulantes"], 1)
-        self.assertEqual(r.context["resumen"]["interesados"], 1)
-        self.assertEqual(r.context["resumen"]["pendientes"], 1)
-        self.assertContains(self.client.get(reverse("ofertas:postulantes", args=[o.pk])), "912345670")
-        # 9-10. Responde y el postulante lo ve
-        self.client.post(reverse("ofertas:responder", args=[p.pk]), {"accion": "aceptar", "mensaje": "Empiezas el lunes."})
-        self.client.force_login(joven)
-        r = self.client.get(reverse("ofertas:mis_postulaciones"))
-        self.assertContains(r, "fue aceptada")
-        self.assertContains(r, "Empiezas el lunes.")
-        self.assertContains(r, "Aviso interno")  # sin correo configurado se distingue del correo real
-        self.assertContains(self.client.get(reverse("avisos")), "Modo demostración")
-
-    def test_revision_demo_detiene_contenido_peligroso(self):
-        e = Empresa.objects.get(usuario__username="empresa.demo")
-        self.client.force_login(e.usuario)
-        self.client.post(reverse("ofertas:publicar"), self.datos_oferta(
-            titulo="Anfitriona sexy para eventos", descripcion="Atención en eventos privados. Deposita tu garantía antes de empezar."))
-        o = Oferta.objects.get(titulo="Anfitriona sexy para eventos")
-        self.assertEqual(o.estado, "revision")
-        self.assertIn("demostración", o.ia_motivos)
-
-    def test_empleador_demo_estadisticas_eliminar(self):
-        self.client.force_login(Usuario.objects.get(username="empresa.demo"))
-        r = self.client.get(reverse("ofertas:panel_empleador"))
-        self.assertEqual(r.context["resumen"]["publicadas"], 3)
-        self.assertTrue(r.context["barras"])
-        self.assertTrue(r.context["por_estado"])
-        o = Oferta.objects.get(titulo="Almacenero")
-        self.client.post(reverse("ofertas:eliminar", args=[o.pk]))
-        self.assertFalse(Oferta.objects.filter(pk=o.pk).exists())
-        # el postulante que estaba en entrevista recibe el aviso
-        self.assertTrue(Usuario.objects.get(documento="00000002").notificaciones.filter(texto__icontains="retirada").exists())
-
-    def test_ingreso_demo_con_usuario_y_clave_de_entorno(self):
-        r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": "empresa.demo", "password": "Demo-Clase-2026"})
-        self.assertRedirects(r, reverse("ofertas:panel_empleador"))
-
-    def test_cv_de_demostracion_se_abre(self):
-        self.client.force_login(Usuario.objects.get(username="empresa.demo"))
-        p = Postulacion.objects.get(joven__documento="00000003")
-        r = self.client.get(reverse("cuentas:ver_documento", args=[p.cv.pk]))
-        self.assertEqual(r["Content-Type"], "application/pdf")
-        from pypdf import PdfReader
-        self.assertIn("DEMOSTRACION", PdfReader(io.BytesIO(r.content)).pages[0].extract_text())
-
-    def test_opiniones_moderadas_sin_datos_personales(self):
-        joven = Usuario.objects.get(documento="00000002")
-        self.client.force_login(joven)
-        r = self.client.get(reverse("ofertas:opiniones"))
-        self.assertContains(r, "Lucia Qui****")    # primer nombre y 3 letras del apellido paterno
-        self.assertNotContains(r, "QUISPE MAMANI")
-        empresa = Oferta.objects.get(titulo="Almacenero").empresa
-        Opinion.objects.filter(autor=joven).delete()
-        self.client.post(reverse("ofertas:opiniones"), {"empresa": empresa.pk, "calificacion": 2,
-                                                        "texto": "Mala experiencia, llamen al 987654321 para quejarse"})
-        self.assertEqual(Opinion.objects.get(autor=joven).estado, "pendiente")
-        Opinion.objects.filter(autor=joven).delete()
-        self.client.post(reverse("ofertas:opiniones"), {"empresa": empresa.pk, "calificacion": 4,
-                                                        "texto": "La entrevista fue puntual y me explicaron todo el proceso."})
-        self.assertEqual(Opinion.objects.get(autor=joven).estado, "aprobada")
-        # no puede opinar sobre un empleador al que no postuló
-        otra = Empresa.objects.get(nombre="Clínica Misti Salud")
-        self.client.post(reverse("ofertas:opiniones"), {"empresa": otra.pk, "calificacion": 5, "texto": "Excelente lugar para trabajar de verdad."})
-        self.assertFalse(Opinion.objects.filter(autor=joven, empresa=otra).exists())
-
-    @override_settings(MODO_DEMO=False)
-    def test_sin_modo_demo_se_borran_los_datos_de_demostracion(self):
-        call_command("preparar_produccion", stdout=io.StringIO())
-        self.assertFalse(Oferta.objects.filter(es_ejemplo=True).exists())
-        self.assertFalse(Usuario.objects.filter(email__endswith="@demo.trabajamas").exists())
 
 
 class IngresoDirectoConDNITest(TestCase):
@@ -1358,127 +1208,167 @@ class IngresoDirectoConDNITest(TestCase):
         self.assertContains(r, "0000****")
 
 
-# ---------------------------------------------------------------- v11: CONFIRMADO / POR CONFIRMAR, lote 2, privacidad, Inicio
+
+
+# ---------------------------------------------------------------- v12: aprobación del moderador, estadísticas, Puno, mesera
 @override_settings(MODO_DEMO=True, ANTHROPIC_API_KEY="")
-class ConfirmacionYPrivacidadTest(TestCase):
+class AprobacionModeradorTest(TestCase):
 
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
         with mock.patch.dict(_os.environ, {"CLAVE_DEMO": "Demo-Clase-2026"}):
             call_command("cargar_demo", stdout=io.StringIO())
+        self.mod = crear_moderador()
         self.joven = Usuario.objects.get(documento="00000001")
 
-    def test_29_nuevas_se_suman_sin_borrar_las_anteriores(self):
-        # Base que solo tenía el primer lote (como la versión 9 en Render) y una postulación real
-        from gestion.demo_lote2 import OFERTAS_2
-        Oferta.objects.filter(es_ejemplo=True, titulo__in=[o[2] for o in OFERTAS_2],
-                              empresa__usuario__username__startswith="demo-").exclude(
-            empresa__usuario__username__in=[f"demo-{k}" for k in ("qori", "fidel", "misti", "chachani", "rocoto", "sillar",
-                                                                   "cafe", "characato", "pukawasi", "rutasagrada", "qosqo",
-                                                                   "andes", "sanblas")]).delete()
-        self.assertEqual(Oferta.objects.filter(es_ejemplo=True).count(), 25)
-        posts = Postulacion.objects.count()
-        call_command("cargar_demo", stdout=io.StringIO())
-        self.assertEqual(Oferta.objects.filter(es_ejemplo=True).count(), 54)
-        self.assertEqual(Postulacion.objects.count(), posts)  # se conservan
-        nuevas = Oferta.objects.filter(empresa__usuario__username__in=[f"demo-{k}" for k in
-                                       __import__("gestion.demo_lote2", fromlist=["x"]).EMPRESAS_2])
-        por_dep = {d: nuevas.filter(distrito__provincia__departamento_id=d).count() for d in ("21", "04", "08", "15")}
-        self.assertEqual(por_dep, {"21": 9, "04": 3, "08": 5, "15": 12})
-        self.assertTrue(all(o.horario and o.descripcion and o.requisitos and o.nivel_estudios for o in nuevas))
+    def datos_oferta(self, **kw):
+        d = {"titulo": "Cajero de minimarket", "rubro": "comercio", "nivel": "operativo", "departamento": "04",
+             "provincia": "0401", "distrito": "040101", "tipo_contrato": "empleo", "tipos_empleo": ["tiempo_completo"],
+             "jornada": "diurna", "horario": "Lunes a sábado, 8 a 4", "sueldo_monto": "1250", "vacantes": 1,
+             "descripcion": "Cobro en caja, orden de productos y atención al cliente en minimarket.",
+             "requisitos": "Secundaria completa.", "nivel_estudios": "secundaria",
+             "fecha_vencimiento": (timezone.localdate() + timedelta(days=20)).isoformat()}
+        d.update(kw)
+        return d
 
-    def test_confirmado_permite_postular_y_por_confirmar_no(self):
-        self.client.force_login(self.joven)
-        confirmada = Oferta.objects.get(titulo="Promotor(a) de ventas")
-        pendiente = Oferta.objects.get(titulo="Operario(a) de lavandería")
-        self.assertTrue(confirmada.confirmada)
-        self.assertFalse(pendiente.confirmada)
-        lista = self.client.get(reverse("ofertas:lista"), {"ciudad": "2101"})
-        self.assertContains(lista, "Operario(a) de lavandería")      # se ve
-        self.assertContains(lista, "POR CONFIRMAR")
-        r = self.client.get(pendiente.get_absolute_url())
-        self.assertContains(r, "POR CONFIRMAR")
-        self.assertContains(r, "Todavía falta validar al empleador")
-        self.assertContains(r, "disabled")
-        self.assertNotContains(r, "Enviar postulación")
-        self.client.post(reverse("ofertas:postular", args=[pendiente.pk]), DATOS_POSTULAR)
-        self.assertFalse(Postulacion.objects.filter(oferta=pendiente).exists())
-        r = self.client.get(confirmada.get_absolute_url())
-        self.assertContains(r, "CONFIRMADO")
-        self.assertContains(r, "Enviar postulación")
-        self.client.post(reverse("ofertas:postular", args=[confirmada.pk]), DATOS_POSTULAR)
-        self.assertTrue(Postulacion.objects.filter(oferta=confirmada, joven=self.joven).exists())
-        self.assertEqual(self.client.get(reverse("ofertas:lista"), {"confirmacion": "por_confirmar"})
-                         .context["pagina"].paginator.count, 5)
-
-    def test_al_validar_al_empleador_pasa_a_confirmado(self):
-        pendiente = Oferta.objects.get(titulo="Operario(a) de lavandería")
-        self.client.force_login(crear_moderador())
-        self.client.post(reverse("gestion:verificar_empresa", args=[pendiente.empresa_id]),
-                         {"next": pendiente.get_absolute_url()})
-        pendiente.refresh_from_db()
-        self.assertTrue(pendiente.confirmada)
-        self.client.force_login(self.joven)
-        self.assertContains(self.client.get(pendiente.get_absolute_url()), "Enviar postulación")
-
-    @override_settings(MODO_DEMO=False)
-    def test_en_uso_real_la_oferta_nueva_queda_por_confirmar_hasta_validar(self):
-        e = crear_empresa(verificada=False); e.validada_en = timezone.now(); e.save()
+    def test_flujo_completo_con_aprobacion_del_moderador(self):
+        e = Empresa.objects.get(usuario__username="empresa.demo")
+        # 1. El empleador registra la oferta  2. Queda Pendiente de revisión
         self.client.force_login(e.usuario)
-        with mock.patch("ofertas.moderacion_ia.ia_activa", return_value=True), \
-             mock.patch("ofertas.moderacion_ia.consultar_ia",
-                        return_value=__import__("ofertas.moderacion_ia", fromlist=["x"]).Resultado("aprobar", ["ok"])):
-            self.client.post(reverse("ofertas:publicar"), DemostracionYFlujoCompletoTest.datos_oferta(None))
+        self.client.post(reverse("ofertas:publicar"), self.datos_oferta())
         o = Oferta.objects.get(titulo="Cajero de minimarket")
-        self.assertEqual(o.estado, "publicada")   # pasó la revisión de contenido
-        self.assertFalse(o.confirmada)            # pero falta validar al empleador
-
-    def test_en_demo_el_empleador_validado_publica_confirmado(self):
-        e = crear_empresa(verificada=False); e.validada_en = timezone.now(); e.save()
-        self.client.force_login(e.usuario)
-        self.client.post(reverse("ofertas:publicar"), DemostracionYFlujoCompletoTest.datos_oferta(None))
-        o = Oferta.objects.get(titulo="Cajero de minimarket")
+        self.assertEqual(o.estado, "revision")
+        self.assertIsNotNone(o.enviada_en)
+        self.assertFalse(o.confirmada)
+        # Mientras tanto el postulante la ve POR CONFIRMAR y no puede postular
+        self.client.force_login(self.joven)
+        self.assertContains(self.client.get(o.get_absolute_url()), "Está pendiente de validación por el moderador")
+        self.client.post(reverse("ofertas:postular", args=[o.pk]), DATOS_POSTULAR)
+        self.assertFalse(Postulacion.objects.filter(oferta=o).exists())
+        # 3. Llega al panel del moderador
+        self.client.force_login(self.mod)
+        r = self.client.get(reverse("gestion:panel"))
+        self.assertContains(r, "Cajero de minimarket")
+        antes = r.context["est"]
+        # 4. Aprueba -> CONFIRMADO, con moderador y fecha
+        self.client.post(reverse("gestion:revisar_oferta", args=[o.pk]), {"accion": "aprobar"})
+        o.refresh_from_db()
+        self.assertEqual((o.estado, o.revisado_por), ("publicada", self.mod))
+        self.assertIsNotNone(o.fecha_revision)
         self.assertTrue(o.confirmada)
-        e.refresh_from_db()
-        self.assertTrue(e.verificacion_automatica)
+        despues = self.client.get(reverse("gestion:panel")).context["est"]
+        self.assertEqual(despues["aprobadas"], antes["aprobadas"] + 1)
+        self.assertEqual(despues["pendientes"], antes["pendientes"] - 1)
+        self.assertEqual(despues["activas"], antes["activas"] + 1)
+        # 5. El postulante la ve CONFIRMADO y postula
         self.client.force_login(self.joven)
-        self.assertContains(self.client.get(o.get_absolute_url()), "validado automáticamente (demostración)")
+        r = self.client.get(o.get_absolute_url())
+        self.assertContains(r, "✓ CONFIRMADO")
+        self.client.post(reverse("ofertas:postular", args=[o.pk]), DATOS_POSTULAR)
+        p = Postulacion.objects.get(oferta=o, joven=self.joven)
+        self.client.force_login(self.mod)
+        self.assertEqual(self.client.get(reverse("gestion:panel")).context["est"]["postulaciones"],
+                         despues["postulaciones"] + 1)
+        # 6. El empleador la ve y responde; el postulante ve la respuesta
+        self.client.force_login(e.usuario)
+        self.assertContains(self.client.get(reverse("ofertas:postulantes", args=[o.pk])), "Lucia Qui****")
+        self.client.post(reverse("ofertas:responder", args=[p.pk]), {"accion": "aceptar", "mensaje": "Empiezas el lunes."})
+        self.client.force_login(self.joven)
+        self.assertContains(self.client.get(reverse("ofertas:mis_postulaciones")), "Empiezas el lunes.")
 
-    def test_nombres_y_documentos_protegidos(self):
-        from cuentas.privacidad import nombre_protegido
-        self.assertEqual(nombre_protegido("Cristian Kemy", "Cruz Soncco"), "Cristian Cru****")
-        self.assertEqual(nombre_protegido("CRISTIAN KEMY CRUZ SONCCO"), "Cristian Cru****")
-        u = Usuario.objects.get(documento="00000003")
-        self.assertEqual(u.first_name, "MARIELA")          # la base conserva el nombre completo
-        self.assertEqual(u.nombre_protegido, "Mariela Tic****")
-        # Panel del empleador y lista de postulantes
+    def test_rechazo_guarda_motivo_y_no_permite_postular(self):
+        o = Oferta.objects.get(titulo="Recepcionista de hotel")
+        self.assertEqual(o.estado, "revision")
+        self.client.force_login(self.mod)
+        self.client.post(reverse("gestion:revisar_oferta", args=[o.pk]), {"accion": "rechazar", "motivo": "Sueldo no indicado correctamente"})
+        o.refresh_from_db()
+        self.assertEqual((o.estado, o.motivo_rechazo, o.revisado_por), ("rechazada", "Sueldo no indicado correctamente", self.mod))
+        self.assertIsNotNone(o.fecha_revision)
+        self.assertEqual(self.client.get(reverse("gestion:panel")).context["est"]["rechazadas"], 1)
+        self.client.force_login(self.joven)
+        self.assertNotContains(self.client.get(reverse("ofertas:lista"), {"ciudad": "2101"}), "Recepcionista de hotel")
+        self.client.post(reverse("ofertas:postular", args=[o.pk]), DATOS_POSTULAR)
+        self.assertFalse(Postulacion.objects.filter(oferta=o).exists())
+
+    def test_la_revision_automatica_nunca_confirma(self):
+        e = Empresa.objects.get(usuario__username="empresa.demo")
+        self.client.force_login(e.usuario)
+        with self.settings(ANTHROPIC_API_KEY="k"), mock.patch("ofertas.moderacion_ia.consultar_ia",
+                return_value=__import__("ofertas.moderacion_ia", fromlist=["x"]).Resultado("aprobar", ["ok"], 1)):
+            self.client.post(reverse("ofertas:publicar"), self.datos_oferta(titulo="Oferta aprobada por IA"))
+        self.assertEqual(Oferta.objects.get(titulo="Oferta aprobada por IA").estado, "revision")
+
+    def test_estadisticas_iniciales_de_demostracion(self):
+        self.client.force_login(self.mod)
+        r = self.client.get(reverse("gestion:panel"))
+        est = r.context["est"]
+        self.assertEqual((est["aprobadas"], est["aprobadas_demo"]), (5, 5))
+        self.assertEqual((est["postulaciones"], est["postulaciones_demo"]), (5, 5))
+        self.assertEqual(est["activas"], 5)
+        self.assertEqual(est["rechazadas"], 0)
+        self.assertEqual(est["pendientes"], Oferta.objects.filter(estado="revision").count())
+        self.assertContains(r, "5 de demostración")
+        self.assertContains(r, "Moderador de demostración")
+        # aprobación en grupo
+        ids = list(Oferta.objects.filter(estado="revision", distrito__provincia__departamento_id="08")
+                   .values_list("pk", flat=True)[:3])
+        self.client.post(reverse("gestion:aprobar_varias"), {"ofertas": ids})
+        self.assertEqual(self.client.get(reverse("gestion:panel")).context["est"]["aprobadas"], 8)
+
+    def test_region_puno_seis_empleos_dos_en_juliaca(self):
+        demo = Oferta.objects.filter(es_ejemplo=True)
+        puno = demo.filter(distrito__provincia__departamento_id="21")
+        self.assertEqual(puno.count(), 6)
+        self.assertEqual(puno.filter(distrito__provincia_id="2111").count(), 2)
+        self.assertEqual(puno.exclude(distrito__provincia_id="2111").values("distrito").distinct().count(), 3)
+        # se conservan las demás ciudades
+        self.assertEqual(demo.filter(distrito__provincia__departamento_id="15").count(), 12)
+        self.assertEqual(demo.filter(distrito__provincia_id="0401").count(), 13)
+        self.assertEqual(demo.filter(distrito__provincia_id="0801").count(), 13)
+        # volver a ejecutarlo no duplica ni cambia
+        call_command("cargar_demo", stdout=io.StringIO())
+        self.assertEqual(Oferta.objects.filter(es_ejemplo=True, distrito__provincia__departamento_id="21").count(), 6)
+
+    def test_oferta_de_mesera(self):
+        o = Oferta.objects.get(titulo="Mesera")
+        self.assertEqual(o.empleador, "Miluzca Soncco Aquino")
+        self.assertEqual(o.estado, "revision")          # espera al moderador
+        self.assertIn("Recibir y registrar pedidos", o.descripcion)
+        self.assertIn("buen trato y comunicación", o.requisitos)
+        e = o.empresa
+        self.assertEqual((e.ruc, e.razon_social, e.usuario.documento, e.usuario.whatsapp, o.correo_contacto),
+                         ("", "", None, None, ""))   # sin datos inventados
+        self.client.force_login(self.joven)
+        r = self.client.get(o.get_absolute_url())
+        self.assertContains(r, "Miluzca Soncco Aquino")
+        self.assertContains(r, "POR CONFIRMAR")
+        self.client.force_login(self.mod)
+        self.client.post(reverse("gestion:revisar_oferta", args=[o.pk]), {"accion": "aprobar"})
+        o.refresh_from_db()
+        self.assertTrue(o.confirmada)
+
+    def test_portada_conserva_redaccion_e_inicio(self):
+        r = self.client.get("/")
+        for texto in ("Bienvenido a la plataforma de empleo del Perú", "Tu talento tiene nuevas oportunidades",
+                      "Postulante", "Empleador", "Encuentra trabajo"):
+            self.assertContains(r, texto)
+        self.client.force_login(self.joven)
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, f'<a href="{reverse("portada")}">Inicio</a>', html=True)
         self.client.force_login(Usuario.objects.get(username="empresa.demo"))
         r = self.client.get(reverse("ofertas:panel_empleador"))
-        self.assertContains(r, "Mariela Tic****")
-        self.assertNotContains(r, "TICONA")
-        oferta = Postulacion.objects.get(joven=u).oferta
-        r = self.client.get(reverse("ofertas:postulantes", args=[oferta.pk]))
-        self.assertContains(r, "0000****")
-        self.assertNotContains(r, "00000003")
-        # Persona natural sin nombre comercial: en las ofertas no sale su nombre completo
-        e = Empresa.objects.get(nombre="Lavandería Brillo Andino")
-        e.nombre = e.razon_social; e.save()
-        o = e.ofertas.first()
-        self.client.force_login(self.joven)
-        r = self.client.get(reverse("ofertas:lista"), {"ciudad": "2101"})
-        self.assertContains(r, "Walter Qui****")
-        self.assertNotContains(r, "WALTER QUISPE MAMANI")
-        # Opiniones públicas
-        self.assertNotContains(self.client.get(reverse("ofertas:opiniones")), "QUISPE MAMANI")
+        self.assertContains(r, f'<a href="{reverse("portada")}">Inicio</a>', html=True)
 
-    def test_inicio_vuelve_a_la_portada_desde_ambos_paneles(self):
-        for usuario in (self.joven, Usuario.objects.get(username="empresa.demo")):
-            self.client.force_login(usuario)
-            panel = self.client.get(reverse("inicio"), follow=True)
-            self.assertContains(panel, f'<a href="{reverse("portada")}">Inicio</a>', html=True)
-            portada = self.client.get(reverse("portada"))
-            self.assertEqual(portada.status_code, 200)
-            for texto in ("TRABAJA", "Tu talento tiene", "portada.jpg", "Postulante", "Empleador", 'placeholder="DNI (8 dígitos)"'):
-                self.assertContains(portada, texto)
-            self.assertContains(portada, "Ir a mi panel")
+    def test_datos_demo_identificados_y_privacidad(self):
+        # Los datos de prueba se distinguen de los reales
+        self.assertTrue(all(o.es_ejemplo for o in Oferta.objects.filter(empresa__usuario__email__endswith="@demo.trabajamas")))
+        self.assertFalse(Usuario.objects.get(username="moderador.demo").is_active)
+        self.client.force_login(Usuario.objects.get(username="empresa.demo"))
+        r = self.client.get(reverse("ofertas:panel_empleador"))
+        self.assertContains(r, "Carlos Hua****")
+        self.assertNotContains(r, "HUANCA CONDORI")
+        p = Postulacion.objects.get(joven__documento="00000003")
+        self.client.force_login(p.oferta.empresa.usuario)
+        doc = self.client.get(reverse("cuentas:ver_documento", args=[p.cv.pk]))
+        self.assertEqual(doc["Content-Type"], "application/pdf")

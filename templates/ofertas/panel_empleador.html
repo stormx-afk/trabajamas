@@ -11,7 +11,7 @@
       {% if empresa.verificada %}· ✓ {% if empresa.verificacion_automatica %}validado automáticamente (demostración){% else %}validado por un moderador{% endif %}{% endif %}
       {% if empresa.estado_sunat == "DEMOSTRACIÓN" %}· <span class="demo-tag">Cuenta de demostración</span>{% endif %}
     </p>
-    {% if not empresa.verificada %}<div class="aviso" style="margin-top:8px;color:var(--texto)">Tus ofertas aprobadas se muestran como <b>POR CONFIRMAR</b>: los postulantes las ven, pero podrán postular cuando un moderador valide tu negocio.</div>{% endif %}
+    <div class="aviso" style="margin-top:8px;color:var(--texto)">Cada oferta nueva o editada pasa por el <b>moderador</b>. Mientras la revisa figura como <b>POR CONFIRMAR</b>; cuando la aprueba pasa a <b>CONFIRMADO</b> y recibe postulaciones.</div>
     {% if not user.email %}<div class="aviso" style="margin-top:8px">Agrega un correo en <a href="{% url 'cuentas:empresa' %}">Mi negocio</a> para recibir avisos y recuperar tu contraseña.</div>{% endif %}
   </div>
   <a class="boton azul" href="{% url 'ofertas:publicar' %}">{% include "iconos/mas.html" %} Publicar empleo</a>
@@ -86,12 +86,12 @@
     <tr>
       <td data-titulo="Puesto"><a href="{{ o.get_absolute_url }}"><b>{{ o.titulo }}</b></a>
         <div class="fuente-dato">{{ o.lugar_corto }} · {{ o.get_nivel_display }}{% if o.es_ejemplo %} · <span class="demo-tag">Demo</span>{% endif %}</div>
-        {% if o.estado == "rechazada" and o.motivo_rechazo %}<div class="nota-ia rechazo">Motivo: {{ o.motivo_rechazo }}</div>
-        {% elif o.estado == "revision" %}<div class="nota-ia">En revisión por un moderador.{% for m in o.lista_ia_motivos %} {{ m }}{% endfor %}</div>
-        {% elif o.estado == "publicada" and o.ia_decision == "aprobar" %}<div class="nota-ia ok">Aprobada automáticamente{% if o.es_revision_demo %} (revisión de demostración){% else %} por la IA{% endif %}</div>{% endif %}
+        {% if o.estado == "rechazada" %}<div class="nota-ia rechazo">Rechazada por el moderador{% if o.fecha_revision %} el {{ o.fecha_revision|date:"d/m/Y" }}{% endif %}. Motivo: {{ o.motivo_rechazo|default:"no indicado" }}. Puedes corregirla con «Editar».</div>
+        {% elif o.estado == "revision" %}<div class="nota-ia">Pendiente de revisión del moderador (enviada el {{ o.enviada_en|default:o.creada|date:"d/m/Y" }}).{% if o.ia_decision != "aprobar" %} La revisión automática tiene observaciones: no se muestra hasta que el moderador la vea.{% endif %}</div>
+        {% elif o.estado == "publicada" and o.fecha_revision %}<div class="nota-ia ok">Aprobada por el moderador el {{ o.fecha_revision|date:"d/m/Y" }}{% if o.revisada_por_demo %} (demostración){% endif %}</div>{% endif %}
       </td>
       <td data-titulo="Estado"><span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span>
-        {% if o.estado == "publicada" %}<br><span class="sello {% if o.confirmada %}confirmado{% else %}por-confirmar{% endif %}">{{ o.etiqueta_confirmacion }}</span>{% endif %}</td>
+        {% if o.visible %}<br><span class="sello {% if o.confirmada %}confirmado{% else %}por-confirmar{% endif %}">{{ o.etiqueta_confirmacion }}</span>{% endif %}</td>
       <td data-titulo="Vence">{{ o.fecha_vencimiento|date:"d/m/Y" }}</td>
       <td data-titulo="Interesados">{{ o.n_interesados }}</td>
       <td data-titulo="Postulantes"><a href="{% url 'ofertas:postulantes' o.pk %}"><b>{{ o.n_post }}</b></a>{% if o.n_nuevas %} <span class="estado estado-enviada">{{ o.n_nuevas }} por revisar</span>{% endif %}</td>

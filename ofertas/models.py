@@ -73,12 +73,20 @@ class TipoEmpleo(models.Model):
 
 class OfertaQuerySet(models.QuerySet):
     def vigentes(self):
+        """CONFIRMADAS: aprobadas por el moderador y sin vencer. Solo a estas se puede postular."""
         return self.filter(estado=Oferta.Estado.PUBLICADA, fecha_vencimiento__gte=timezone.localdate())
+
+    def visibles(self):
+        """Lo que ve el postulante: las CONFIRMADAS y las POR CONFIRMAR (pendientes de revisión del moderador
+        que ya pasaron el control automático de contenido). Las rechazadas o sospechosas no se muestran."""
+        return self.filter(models.Q(estado=Oferta.Estado.PUBLICADA)
+                           | models.Q(estado=Oferta.Estado.REVISION, ia_decision="aprobar"),
+                           fecha_vencimiento__gte=timezone.localdate())
 
 
 class Oferta(models.Model):
     class Estado(models.TextChoices):
-        REVISION = "revision", "Pendiente"
+        REVISION = "revision", "Pendiente de revisión"
         PUBLICADA = "publicada", "Aprobada"
         RECHAZADA = "rechazada", "Rechazada"
         CERRADA = "cerrada", "Cerrada"
@@ -140,7 +148,8 @@ class Oferta(models.Model):
     es_ejemplo = models.BooleanField(default=False, help_text="Oferta ficticia para la demostración.")
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="ofertas_creadas")
     revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    fecha_revision = models.DateTimeField(null=True, blank=True)
+    fecha_revision = models.DateTimeField("fecha de aprobación o rechazo", null=True, blank=True)
+    enviada_en = models.DateTimeField("fecha de envío a revisión", null=True, blank=True)
     creada = models.DateTimeField(auto_now_add=True)
     actualizada = models.DateTimeField(auto_now=True)
 
@@ -178,10 +187,20 @@ class Oferta(models.Model):
 
     @property
     def confirmada(self):
-        """CONFIRMADO: la publicación pasó la revisión de contenido (estado Aprobada) Y el empleador está validado.
-        POR CONFIRMAR: el contenido ya se revisó, pero falta validar al empleador: se ve, pero no se puede postular.
-        Las ofertas externas las registra un moderador, así que cuentan como confirmadas."""
-        return self.empresa.verificada if self.empresa_id else True
+        """CONFIRMADO solo cuando un moderador aprobó la publicación (estado Aprobada).
+        POR CONFIRMAR: está pendiente de revisión del moderador; se ve, pero no se puede postular."""
+        return self.estado == self.Estado.PUBLICADA
+
+    @property
+    def visible(self):
+        """Se muestra a los postulantes (CONFIRMADO o POR CONFIRMAR) y no venció."""
+        if self.fecha_vencimiento < timezone.localdate():
+            return False
+        return self.estado == self.Estado.PUBLICADA or (self.estado == self.Estado.REVISION and self.ia_decision == "aprobar")
+
+    @property
+    def revisada_por_demo(self):
+        return bool(self.revisado_por_id and (self.revisado_por.email or "").endswith("@demo.trabajamas"))
 
     @property
     def etiqueta_confirmacion(self):

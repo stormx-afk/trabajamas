@@ -30,7 +30,7 @@
           data-confirmar="¿Retirar tu postulación a «{{ p.oferta.titulo }}»? Podrás volver a postular mientras la oferta esté vigente.">{% csrf_token %}
       <button class="boton peligro chico" type="submit">Retirar postulación</button>
     </form>
-    {% elif p.estado == "retirada" and p.oferta.vigente %}
+    {% elif p.estado == "retirada" and p.oferta.confirmada and p.oferta.visible %}
       <a class="boton secundario chico" style="margin-top:8px" href="{{ p.oferta.get_absolute_url }}">Volver a postular</a>
     {% endif %}
     <details style="margin-top:8px">
