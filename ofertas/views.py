@@ -14,9 +14,30 @@ from .forms import FiltroForm, OfertaForm, PostulacionForm, ReporteForm
 from .models import Distrito, Oferta, Postulacion, Provincia
 
 
+ICONOS_RUBRO = {
+    "construccion": "🏗️", "salud": "🩺", "educacion": "📚", "administracion": "📊", "derecho": "⚖️",
+    "ingenieria": "📐", "comercio": "🛍️", "gastronomia": "🍽️", "transporte": "🚚", "agricultura": "🌾",
+    "tecnologia": "💻", "servicios": "🧰", "seguridad": "🛡️", "otros": "✨",
+}
+
+
 def portada(request):
-    """Pantalla inicial: presentación y los dos tipos de acceso."""
-    return render(request, "portada.html", {"total_vigentes": Oferta.objects.vigentes().count()})
+    """Pantalla inicial: presentación, los dos tipos de acceso y un resumen de las ofertas."""
+    from cuentas.models import Empresa
+    vigentes = Oferta.objects.vigentes()
+    por_rubro = dict(vigentes.values_list("rubro").annotate(n=Count("id")))
+    return render(request, "portada.html", {
+        "total_vigentes": vigentes.count(),
+        "total_regiones": vigentes.exclude(distrito=None).values("distrito__provincia__departamento").distinct().count(),
+        "total_empleadores": Empresa.objects.filter(verificada=True).count(),
+        "rubros": [(c, n, ICONOS_RUBRO.get(c, "✨"), por_rubro.get(c, 0)) for c, n in RUBROS],
+        "recientes": vigentes.select_related("empresa", "distrito__provincia__departamento")
+                             .prefetch_related("tipos_empleo")[:3],
+    })
+
+
+def terminos(request):
+    return render(request, "terminos.html")
 
 
 def inicio(request):
@@ -43,7 +64,11 @@ def lista(request):
     hay_filtros = False
     if form.is_valid():
         d = form.cleaned_data
-        hay_filtros = any(d.values())
+        hay_filtros = any(v for k, v in d.items() if k != "orden")
+        if d["orden"] == "vence":
+            ofertas = ofertas.order_by("fecha_vencimiento", "-creada")
+        elif d["orden"] == "vacantes":
+            ofertas = ofertas.order_by("-vacantes", "-creada")
         if d["q"]:
             ofertas = ofertas.filter(Q(titulo__icontains=d["q"]) | Q(descripcion__icontains=d["q"])
                                      | Q(requisitos__icontains=d["q"]) | Q(empresa__nombre__icontains=d["q"])

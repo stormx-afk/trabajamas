@@ -545,3 +545,28 @@ class AlcanceNacionalTest(TestCase):
         self.assertEqual(j.perfil.distrito_id, "130101")
         self.assertTrue(j.perfil.completo)
         self.assertIn("Trujillo", j.perfil.lugar)
+
+
+class DisenoYPaginasTest(TestCase):
+    def test_terminos_y_enlace_en_consentimiento(self):
+        self.assertContains(self.client.get(reverse("terminos")), "Cómo reconocer una oferta falsa")
+        self.assertContains(self.client.get(reverse("cuentas:registro")), "/terminos-y-privacidad/")
+
+    def test_pagina_404_propia(self):
+        r = self.client.get("/no-existe/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "No encontramos esta página", status_code=404)
+
+    def test_ordenar_por_vencimiento(self):
+        e = crear_empresa()
+        crear_oferta(e, titulo="Vence lejos", fecha_vencimiento=timezone.localdate() + timedelta(days=40))
+        crear_oferta(e, titulo="Vence cerca", fecha_vencimiento=timezone.localdate() + timedelta(days=2))
+        r = self.client.get(reverse("ofertas:lista"), {"orden": "vence"})
+        html = r.content.decode()
+        self.assertLess(html.index("Vence cerca"), html.index("Vence lejos"))
+
+    def test_portada_con_cifras_rubros_y_recientes(self):
+        crear_oferta(crear_empresa(), titulo="Oferta reciente")
+        r = self.client.get("/")
+        for texto in ["ofertas vigentes", "¿Cómo funciona?", "Explora por rubro", "Oferta reciente"]:
+            self.assertContains(r, texto)

@@ -97,6 +97,9 @@ document.addEventListener("DOMContentLoaded", function () {
     filtros.querySelectorAll("select:not([data-ubigeo=departamento]):not([data-ubigeo=provincia])").forEach(function (s) {
       s.addEventListener("change", actualizar);
     });
+    document.querySelectorAll("[form=" + filtros.id + "]").forEach(function (el) {
+      el.addEventListener("change", actualizar);
+    });
     var espera;
     var texto = filtros.querySelector("input[name=q]");
     if (texto) texto.addEventListener("input", function () { clearTimeout(espera); espera = setTimeout(actualizar, 400); });
