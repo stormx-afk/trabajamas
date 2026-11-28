@@ -112,7 +112,11 @@ def identificar_empleador(request):
     if not u:
         return JsonResponse({"estado": "sin_cuenta", "registro": reverse("cuentas:registro_empleador")})
     empresa = getattr(u, "empresa", None)
-    nombre = (empresa.nombre if empresa else "") or u.get_full_name()
+    nombre = (empresa.nombre if empresa else "") or u.nombre_protegido
+    if empresa and empresa.tipo_persona == "natural":
+        from .privacidad import _limpiar, nombre_protegido
+        if _limpiar(empresa.nombre).upper() == _limpiar(empresa.razon_social).upper():
+            nombre = nombre_protegido(empresa.razon_social)
     validada = bool(empresa and empresa.validada_en) or bool(u.identidad_verificada)
     return JsonResponse({"estado": "ok", "nombre": nombre,
                          "fuente": ("SUNAT" if len(numero) == 11 else "RENIEC") if validada else ""})
@@ -211,8 +215,9 @@ def ingreso_dni(request):
             else:
                 registrar(usuario, "Ingresó con DNI", usuario)
             login(request, usuario, backend=BACKEND)
-            nombre = f"{usuario.first_name} {usuario.last_name}".strip().title()
-            messages.success(request, f"¡Hola, {nombre}! (DNI {datos['dni'][:4]}****). Si no eres tú, pulsa «Salir».")
+            from .privacidad import dni_protegido
+            messages.success(request, f"¡Hola, {usuario.nombre_protegido}! (DNI {dni_protegido(datos['dni'])}). "
+                                      "Si no eres tú, pulsa «Salir».")
             return redirect(_destino_seguro(request, siguiente))
     return render(request, "cuentas/ingreso_dni.html",
                   {"form": form, "error": error, "reintentar": reintentar, "siguiente": siguiente})

@@ -50,6 +50,15 @@ class Usuario(AbstractUser):
         super().save(*args, **kwargs)
 
     @property
+    def nombre_protegido(self):
+        """Para mostrar en pantalla sin exponer el nombre completo: «Cristian Cru****»."""
+        from .privacidad import nombre_protegido
+        perfil = getattr(self, "perfil", None) if self.rol == self.Rol.JOVEN else None
+        if perfil is not None and perfil.nombres:
+            return nombre_protegido(perfil.nombres, perfil.apellidos)
+        return nombre_protegido(self.first_name, self.last_name)
+
+    @property
     def es_joven(self):
         return self.rol == self.Rol.JOVEN
 
@@ -161,10 +170,22 @@ class Empresa(models.Model):
     verificada = models.BooleanField(default=False)
     verificada_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     fecha_verificacion = models.DateTimeField(null=True, blank=True)
+    verificacion_automatica = models.BooleanField(
+        default=False, help_text="Verificado por la validación automática de DEMOSTRACIÓN (no por un moderador).")
     creada = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.nombre
+
+
+def _verificar(self, por=None, automatica=False):
+    """Valida al empleador. Sus ofertas publicadas pasan solas de POR CONFIRMAR a CONFIRMADO."""
+    self.verificada, self.verificada_por, self.fecha_verificacion = True, por, timezone.now()
+    self.verificacion_automatica = automatica
+    self.save(update_fields=["verificada", "verificada_por", "fecha_verificacion", "verificacion_automatica"])
+
+
+Empresa.verificar = _verificar
 
 
 class Documento(models.Model):
