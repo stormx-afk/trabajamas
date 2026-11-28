@@ -1,11 +1,10 @@
-# TRABAJA + · Plataforma de empleo del Perú
+# TRABAJA + · Plataforma de empleo de Puno
 
 Prototipo funcional del proyecto "Plan de construcción de un software de servicio público en el Perú: Trabaja+"
 (Sistemas Administrativos I, UNA Puno, 2026).
 
-Reúne en un solo lugar las ofertas de empleo y prácticas de todo el Perú que hoy están dispersas en grupos de Facebook
-y WhatsApp, portales de empleo, convocatorias públicas y avisos físicos. Cada oferta se revisa antes de publicarse.
-El piloto se plantea en Puno, pero la plataforma cubre las 25 regiones del país.
+Reúne en un solo lugar las ofertas de empleo y prácticas que hoy están dispersas en grupos de Facebook,
+WhatsApp, páginas web y avisos físicos (por ejemplo, frente a la riel). Cada oferta se revisa antes de publicarse.
 
 ---
 
@@ -114,15 +113,6 @@ Controles adicionales:
 - Las prácticas se distinguen de los empleos (Ley N.° 28518).
 - Se mantiene una opción alternativa para postulantes: cuenta con correo o WhatsApp y contraseña.
 
-## 4.0. Origen de las ofertas
-
-Cada oferta muestra un recuadro "Origen de la oferta":
-- Publicada directamente por el empleador: nombre, RUC validado con SUNAT o DNI validado con RENIEC y fecha.
-- Recopilada por un moderador: de dónde se tomó (Empleos Perú, convocatoria CAS, Computrabajo, Bumeran, Indeed, LinkedIn,
-  bolsa de trabajo universitaria, grupo de Facebook o WhatsApp, aviso físico u otra web), el detalle (nombre del grupo,
-  lugar del aviso, entidad y código), la fecha de publicación original, el enlace y la fecha de revisión.
-  Si viene de una página web el enlace es obligatorio; si viene de un grupo o aviso, el detalle es obligatorio.
-
 ## 4.1. Filtros del panel de trabajos
 
 - **Ubicación encadenada:** región o departamento (24 departamentos + Callao) → solo sus provincias → solo sus distritos.
@@ -178,7 +168,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 50 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 44 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 
@@ -196,9 +186,8 @@ Conviene abrirla un minuto antes de la presentación. Además, la base de datos 
   con el formulario "Registrar oferta externa", después de confirmar con el empleador.
 - No envía correos ni mensajes automáticos; el contacto es por WhatsApp o correo desde los botones.
 - El CV se descarga con la opción "Guardar como PDF" del navegador.
-- **Riesgo del ingreso solo con DNI:** el número de DNI no es secreto. Quien conozca el DNI de un postulante registrado
-  puede entrar como él, ver su perfil y postular en su nombre. Para la versión 2 se recomienda un código de un solo uso
-  enviado por SMS o WhatsApp, o el DNI digital (Perú Pass) de RENIEC.
+- Las cuentas de postulante por DNI usan contraseña y bloquean temporalmente el acceso después de varios intentos fallidos.
 - RENIEC no informa la edad por este medio, así que la plataforma no puede comprobar que el postulante sea mayor de edad.
 - La consulta del prototipo usa un proveedor privado (Decolecta); en producción debe usarse el acceso oficial por convenio o PIDE.
 - Quedan para la versión 2: chat interno, recomendaciones automáticas, app móvil propia y conexión con RENIEC, SUNAT o Empleos Perú.
+configura IDENTIDAD_PROVEEDOR COMO sk_22396.XWXc9e5xRRTVvxQvbu6KnYzQ4CRzyM02
