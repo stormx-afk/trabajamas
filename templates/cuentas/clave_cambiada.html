@@ -4,6 +4,7 @@
 <div class="formulario-acceso"><div class="tarjeta borde-azul">
   <h1>Contraseña cambiada</h1>
   <p>Tu nueva contraseña ya está activa.</p>
-  <a class="boton" style="background:var(--azul)" href="{% url 'ofertas:panel_empleador' %}">Ir a mis ofertas</a>
+  {% if user.es_moderador %}<a class="boton" style="background:var(--azul)" href="{% url 'gestion:panel' %}">Ir a moderación</a>
+  {% else %}<a class="boton" style="background:var(--azul)" href="{% url 'ofertas:panel_empleador' %}">Ir a mis ofertas</a>{% endif %}
 </div></div>
 {% endblock %}

@@ -3,6 +3,7 @@
 {% block contenido %}
 <div class="formulario-acceso"><div class="tarjeta borde-azul">
   <h1>Cambiar contraseña</h1>
+  {% if user.debe_cambiar_clave %}<div class="aviso">Estás usando una contraseña inicial o temporal. Por seguridad, crea una contraseña nueva para continuar.</div>{% endif %}
   <form method="post" novalidate>{% csrf_token %}
     {% include "_form.html" %}
     <button class="boton ancho" style="background:var(--azul)" type="submit">Guardar</button>

@@ -3,33 +3,88 @@
 {% block contenido %}
 <p><a href="{% url 'ofertas:panel_empleador' %}">← Mis ofertas</a></p>
 <h1>Postulantes: {{ oferta.titulo }}</h1>
+<p class="fuente-dato">{{ oferta.get_nivel_display }} · Pediste: {{ oferta.documentos_pedidos|join:", " }}.
+  Los datos y documentos son privados: úsalos solo para este proceso de selección.</p>
 {% for p in postulaciones %}
   {% with pf=p.joven.perfil %}
-  <div class="tarjeta">
+  <article class="tarjeta postulante" id="postulante-{{ p.pk }}">
     <div class="acciones" style="justify-content:space-between">
       <div>
         <h3 style="margin:0">{{ pf.nombres }} {{ pf.apellidos }}</h3>
-        <div style="color:var(--suave);font-size:.9rem">{{ pf.lugar|default:"Lugar no indicado" }}{% if pf.mostrar_edad and pf.edad %} · {{ pf.edad }} años{% endif %} · postuló el {{ p.creada|date:"d/m/Y" }}</div>
+        <div class="fuente-dato">Postuló el {{ p.creada|date:"d/m/Y H:i" }}{% if pf.lugar %} · {{ pf.lugar }}{% endif %}</div>
       </div>
       <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
     </div>
-    {% if pf.habilidades %}<div class="datos" style="margin-top:8px">{% for h in pf.lista_habilidades %}<span class="etiqueta">{{ h }}</span>{% endfor %}</div>{% endif %}
-    {% if p.mensaje %}<p style="margin:10px 0 0;font-style:italic">«{{ p.mensaje }}»</p>{% endif %}
-    <div class="acciones" style="margin-top:12px">
-      <a class="boton secundario chico" href="{% url 'cuentas:cv_de' p.joven_id %}">Ver CV</a>
-      {% if pf.mostrar_whatsapp and p.joven.whatsapp %}
-        <a class="boton whatsapp chico" target="_blank" rel="noopener" href="https://wa.me/51{{ p.joven.whatsapp }}">WhatsApp</a>
+
+    <dl class="datos-oficiales" style="margin-top:10px">
+      <div><dt>DNI</dt><dd>{{ p.joven.documento|default:"—" }} {% if p.joven.identidad_verificada %}<small class="check">✓ validado con RENIEC</small>{% endif %}</dd></div>
+      <div><dt>Celular</dt><dd>{{ p.celular|default:p.joven.whatsapp|default:"—" }}</dd></div>
+      <div><dt>Correo</dt><dd>{{ p.correo|default:p.joven.email|default:"—" }}</dd></div>
+      {% if p.disponibilidad %}<div><dt>Disponibilidad</dt><dd>{% for v, n in disponibilidades %}{% if v == p.disponibilidad %}{{ n }}{% endif %}{% endfor %}</dd></div>{% endif %}
+      <div><dt>Experiencia</dt><dd>{{ p.experiencia|default:pf.experiencia|default:"Sin experiencia indicada"|linebreaksbr }}</dd></div>
+      {% if pf.formacion %}<div><dt>Formación</dt><dd>{{ pf.formacion|linebreaksbr }}</dd></div>{% endif %}
+      {% if p.cv or p.titulo or p.certificados %}
+      <div><dt>Documentos</dt><dd class="acciones">
+        {% if p.cv %}<a class="boton secundario chico" target="_blank" rel="noopener" href="{% url 'cuentas:ver_documento' p.cv.pk %}">📄 CV ({{ p.cv.paginas }} pág.)</a>{% endif %}
+        {% if p.titulo %}<a class="boton secundario chico" target="_blank" rel="noopener" href="{% url 'cuentas:ver_documento' p.titulo.pk %}">🎓 Título / constancia</a>{% endif %}
+        {% if p.certificados %}<a class="boton secundario chico" target="_blank" rel="noopener" href="{% url 'cuentas:ver_documento' p.certificados.pk %}">📑 Certificados</a>{% endif %}
+      </dd></div>
       {% endif %}
-      {% if pf.mostrar_correo and p.joven.email %}<a class="boton secundario chico" href="mailto:{{ p.joven.email }}">Correo</a>{% endif %}
-      {% if p.estado == "retirada" %}<span class="fuente-dato">El postulante retiró su postulación.</span>{% else %}
-      <form method="post" action="{% url 'ofertas:cambiar_estado' p.pk %}" class="acciones">{% csrf_token %}
-        <select name="estado" aria-label="Nuevo estado" style="width:auto;padding:6px">
-          {% for v, n in estados %}<option value="{{ v }}" {% if p.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
-        </select>
-        <button class="boton chico" type="submit">Actualizar y avisar</button>
-      </form>{% endif %}
+      {% if p.mensaje %}<div><dt>Mensaje</dt><dd>«{{ p.mensaje }}»</dd></div>{% endif %}
+    </dl>
+
+    <div class="acciones">
+      <a class="boton secundario chico" href="{% url 'cuentas:cv_de' p.joven_id %}">Ver ficha (CV generado)</a>
+      {% if p.celular or p.joven.whatsapp %}<a class="boton whatsapp chico" target="_blank" rel="noopener" href="https://wa.me/51{{ p.celular|default:p.joven.whatsapp }}">WhatsApp</a>{% endif %}
     </div>
-  </div>
+
+    {% if p.estado == "retirada" %}
+      <p class="fuente-dato">El postulante retiró su postulación.</p>
+    {% else %}
+      {% if p.respondida_en %}
+        <div class="nota-ia {% if p.estado == 'seleccionada' %}ok{% elif p.estado == 'no_seleccionada' %}rechazo{% endif %}" style="margin-top:10px">
+          Respondiste el {{ p.respondida_en|date:"d/m/Y H:i" }}: <b>{{ p.get_estado_display }}</b>
+          {% if p.estado == "entrevista" %} · {{ p.entrevista_fecha|date:"d/m/Y" }} {{ p.entrevista_hora|time:"H:i" }} · {{ p.get_entrevista_modalidad_display }}{% if p.entrevista_lugar %} · {{ p.entrevista_lugar }}{% endif %}{% endif %}
+          · {% if p.correo_enviado_en %}correo enviado ✓{% else %}aviso en la plataforma (correo no enviado){% endif %}
+        </div>
+      {% endif %}
+      <div class="respuestas">
+        <details>
+          <summary class="boton verde chico">Aceptar</summary>
+          <form method="post" action="{% url 'ofertas:responder' p.pk %}">{% csrf_token %}
+            <input type="hidden" name="accion" value="aceptar">
+            <label>Mensaje para el postulante <small>(opcional)</small></label>
+            <textarea name="mensaje" rows="2" maxlength="1000" placeholder="Ej.: Te esperamos el lunes a las 8 a. m. con tu DNI."></textarea>
+            <button class="boton verde chico" type="submit">Aceptar y enviar correo</button>
+          </form>
+        </details>
+        <details>
+          <summary class="boton chico" style="background:var(--azul)">Solicitar entrevista</summary>
+          <form method="post" action="{% url 'ofertas:responder' p.pk %}" class="form-entrevista">{% csrf_token %}
+            <input type="hidden" name="accion" value="entrevista">
+            <div class="dos-columnas">
+              <div class="campo"><label>Fecha</label><input type="date" name="fecha" required></div>
+              <div class="campo"><label>Hora</label><input type="time" name="hora" required></div>
+            </div>
+            <div class="campo"><label>Modalidad</label>
+              <select name="modalidad" required><option value="presencial">Presencial</option><option value="virtual">Virtual (videollamada)</option><option value="telefonica">Por teléfono</option></select></div>
+            <div class="campo"><label>Lugar o enlace</label><input type="text" name="lugar" maxlength="200" placeholder="Dirección, enlace de Meet/Zoom o número"></div>
+            <div class="campo"><label>Mensaje <small>(opcional)</small></label><textarea name="mensaje" rows="2" maxlength="1000" placeholder="Ej.: Pregunta por la Sra. Rosa en recepción."></textarea></div>
+            <button class="boton chico" style="background:var(--azul)" type="submit">Citar y enviar correo</button>
+          </form>
+        </details>
+        <details>
+          <summary class="boton peligro chico">Rechazar</summary>
+          <form method="post" action="{% url 'ofertas:responder' p.pk %}">{% csrf_token %}
+            <input type="hidden" name="accion" value="rechazar">
+            <label>Mensaje para el postulante <small>(opcional)</small></label>
+            <textarea name="mensaje" rows="2" maxlength="1000" placeholder="Ej.: Gracias por tu interés; buscábamos experiencia en caja."></textarea>
+            <button class="boton peligro chico" type="submit">Rechazar y enviar correo</button>
+          </form>
+        </details>
+      </div>
+    {% endif %}
+  </article>
   {% endwith %}
 {% empty %}
   <div class="tarjeta vacio">Aún no hay postulantes para esta oferta.</div>

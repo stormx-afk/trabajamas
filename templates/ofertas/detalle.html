@@ -27,6 +27,8 @@
     <h2>Descripción</h2>
     <p>{{ oferta.descripcion|linebreaksbr }}</p>
     {% if oferta.requisitos %}<h2>Requisitos</h2><p>{{ oferta.requisitos|linebreaksbr }}</p>{% endif %}
+    <h2>Para postular necesitas</h2>
+    <ul class="lista-requisitos">{% for r in oferta.documentos_pedidos %}<li>{{ r }}</li>{% endfor %}</ul>
     <section class="origen" aria-labelledby="titulo-empresa">
       <h2 id="titulo-empresa">Sobre el empleador</h2>
       <dl class="datos-oficiales">
@@ -74,9 +76,10 @@
         <a class="boton secundario ancho" href="{% url 'ofertas:mis_postulaciones' %}">Ver estado</a>
       {% elif user.is_authenticated and user.es_joven %}
         <h3>Postular</h3>
-        <form method="post" action="{% url 'ofertas:postular' oferta.pk %}">{% csrf_token %}
-          {{ form_postular.mensaje }}
-          <button class="boton ancho" style="margin-top:10px" type="submit">Postular con mi perfil</button>
+        <p class="fuente-dato" style="margin-top:0">{% if oferta.es_profesional %}Puesto profesional o técnico{% else %}Puesto operativo: postular es rápido, no necesitas CV{% endif %}.</p>
+        <form method="post" action="{% url 'ofertas:postular' oferta.pk %}" enctype="multipart/form-data" novalidate class="form-postular">{% csrf_token %}
+          {% with form=form_postular %}{% include "_form.html" %}{% endwith %}
+          <button class="boton ancho" type="submit">Enviar postulación</button>
         </form>
       {% elif not user.is_authenticated %}
         <a class="boton ancho" href="{% url 'cuentas:ingreso_dni' %}?next={{ request.path }}">Ingresa con tu DNI para postular</a>

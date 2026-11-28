@@ -124,13 +124,43 @@ Controles adicionales:
 |---|---|---|
 | `DECOLECTA_TOKEN` | Consulta de DNI (RENIEC) y RUC (SUNAT) | Para registrar DNI/RUC nuevos |
 | `IDENTIDAD_MAX_CONSULTAS_POR_HORA` | Límite de consultas por conexión (por defecto 10) | No |
-| `CLAVE_DEMO` | Contraseña del moderador y de las empresas de prueba | Sí, para entrar como moderador |
+| `CLAVE_MODERADOR` | Contraseña inicial del moderador. Se aplica una sola vez por valor y el sistema obliga a cambiarla al primer ingreso | Sí, para entrar como moderador |
+| `ANTHROPIC_API_KEY` | Revisión automática de ofertas con IA | No (sin ella, todo pasa al moderador) |
 | `BREVO_API_KEY` y `CORREO_REMITENTE` | Envío de correos (recuperar contraseña y avisos) | Para enviar correos |
-| `WHATSAPP_DEMO` | Número (9 dígitos) del botón de WhatsApp en las ofertas simuladas | No (sin él, no aparece el botón) |
 
 **Correo con Brevo:** crear una cuenta gratis en brevo.com (300 correos al día), verificar el correo remitente en
 *Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
 porque el plan gratis de Render bloquea los puertos de correo SMTP.
+
+## 2.9. Versión 7: requisitos según el puesto, documentos PDF y respuesta por correo
+
+**Contraseña inicial.** La contraseña inicial del moderador se escribe solo en Render, en la variable
+`CLAVE_MODERADOR`. No está en el código, ni en este README, ni en la base de datos en texto visible: la base guarda
+el resumen cifrado de Django y una huella HMAC para saber si la variable cambió. Al primer ingreso el sistema obliga
+a cambiarla y no deja usar otra página hasta hacerlo. Si se vuelve a desplegar con el mismo valor, no se pisa la
+contraseña nueva. Las contraseñas temporales que da el moderador a un empleador también obligan a cambiarse.
+Los postulantes siguen entrando solo con su DNI; los empleadores, con RUC/DNI y su contraseña.
+
+**Dos tipos de puesto.** Al publicar, el empleador elige:
+- Profesional o técnico (contador, enfermera, ingeniero): DNI, CV en PDF y, si lo marca, constancia de egresado o
+  título, certificados y experiencia obligatoria.
+- Operativo o general (mesero, ayudante, vendedor): DNI, nombres, celular, correo, disponibilidad de horario y
+  experiencia si la tiene. No se pide CV ni título, salvo que el empleador marque esas casillas.
+El formulario de postulación se arma solo según lo que marcó el empleador. Lo que el postulante ya tiene guardado
+(correo, celular, CV) no se le vuelve a pedir.
+
+**Documentos PDF.** Solo PDF de hasta 5 MB. Antes de guardarlo se comprueba que de verdad es un PDF, que se abre,
+que tiene páginas y que no tiene contraseña. Se guardan en la base de datos (Render borra los archivos sueltos en cada
+despliegue). Solo los ven el dueño, el moderador y el empleador de una oferta a la que el postulante envió ese
+documento; para cualquier otro la dirección da "no encontrado". Cada vez que un empleador abre un documento queda
+registrado en la auditoría. El postulante puede ver, cambiar o borrar sus documentos en "Mi perfil".
+
+**Respuesta del empleador por correo.** Cuando alguien postula, el empleador recibe un aviso y un correo. En
+"Ver postulantes" ve DNI, celular, correo, disponibilidad, experiencia y los documentos, y tiene tres botones:
+Aceptar, Solicitar entrevista (fecha, hora, modalidad presencial/virtual/telefónica, lugar o enlace y mensaje) y
+Rechazar. El postulante recibe un correo automático con la decisión y los datos de la entrevista, y lo mismo aparece
+en "Mis postulaciones". El panel indica si el correo salió o si solo quedó el aviso en la plataforma (pasa cuando
+Brevo no está configurado).
 
 ## 3.0. Versión 6: moderación con IA, portada de bienvenida y sin datos de prueba
 
@@ -233,7 +263,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 77 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 97 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 

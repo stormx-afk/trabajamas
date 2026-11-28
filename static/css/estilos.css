@@ -404,3 +404,27 @@ main.main-portada { max-width: none; padding: 0; }
 .pista-cercania { font-size: .88rem; }
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #111; color: #fff;
          padding: 10px 18px; border-radius: 99px; font-size: .92rem; z-index: 50; box-shadow: 0 8px 20px #0003; }
+
+div#id_nivel { display: flex; flex-wrap: wrap; gap: 8px; }
+div#id_nivel > div label { display: flex; gap: 6px; align-items: center; font-weight: 500; border: 1px solid var(--borde);
+                           padding: 9px 13px; border-radius: 10px; cursor: pointer; background: #fff; }
+div#id_nivel > div label:has(input:checked) { border-color: var(--azul); background: #eef2fa; }
+
+.lista-requisitos { padding-left: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.lista-requisitos li { background: #f7f9fc; border: 1px solid var(--borde); border-radius: 8px; padding: 7px 10px; font-size: .92rem; }
+.lista-requisitos li::before { content: "✓ "; color: var(--verde); font-weight: 700; }
+.form-postular .campo { margin-bottom: 10px; }
+.form-postular input[type=file] { font-size: .85rem; width: 100%; }
+
+.respuestas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: flex-start; }
+.respuestas details { flex: 1 1 100%; }
+.respuestas details:not([open]) { flex: 0 0 auto; }
+.respuestas summary { list-style: none; display: inline-block; }
+.respuestas summary::-webkit-details-marker { display: none; }
+.respuestas details[open] { border: 1px solid var(--borde); border-radius: 10px; padding: 10px; background: #fbfcfe; }
+.respuestas details[open] summary { margin-bottom: 8px; }
+.respuestas textarea { margin-bottom: 8px; }
+.respuesta-empleador { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #eef2fa; font-size: .93rem; }
+.respuesta-empleador.seleccionada { background: #e5f4ec; } .respuesta-empleador.no_seleccionada { background: #f3f3f3; }
+.respuesta-empleador.entrevista { background: #fff4dd; }
+.respuesta-empleador small { display: block; color: var(--suave); margin-top: 4px; }

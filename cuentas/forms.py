@@ -70,15 +70,25 @@ class RegistroForm(forms.Form):
 
 
 class PerfilJovenForm(forms.ModelForm):
+    correo = forms.EmailField(label="Correo electrónico", required=False,
+                              help_text="Aquí te llegará la respuesta de los empleadores.")
+    celular = forms.CharField(label="Celular (WhatsApp)", max_length=9, required=False, validators=[validar_whatsapp],
+                              widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        u = self.instance.usuario if self.instance.pk else None
+        if u is not None:
+            self.fields["correo"].initial, self.fields["celular"].initial = u.email, u.whatsapp
+        self.order_fields(["nombres", "apellidos", "correo", "celular"] + [c for c in self.fields
+                                                                           if c not in ("nombres", "apellidos", "correo", "celular")])
         from ofertas.forms import configurar_ubigeo
         configurar_ubigeo(self, self.instance.distrito if self.instance.distrito_id else None, requerido=False)
         self.fields["distrito"].label = "Distrito donde vives"
 
     class Meta:
         model = PerfilJoven
-        fields = ["nombres", "apellidos", "fecha_nacimiento", "distrito", "sobre_mi", "formacion", "experiencia",
+        fields = ["nombres", "apellidos", "fecha_nacimiento", "distrito", "disponibilidad", "sobre_mi", "formacion", "experiencia",
                   "habilidades", "mostrar_whatsapp", "mostrar_correo", "mostrar_edad"]
         widgets = {
             "fecha_nacimiento": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -87,6 +97,17 @@ class PerfilJovenForm(forms.ModelForm):
             "experiencia": forms.Textarea(attrs={"rows": 3}),
             "habilidades": forms.TextInput(),
         }
+
+
+def _correo_y_celular_libres(form, usuario):
+    d = form.cleaned_data
+    correo = (d.get("correo") or "").strip().lower()
+    celular = (d.get("celular") or "").strip()
+    if correo and Usuario.objects.filter(email__iexact=correo).exclude(pk=usuario.pk).exists():
+        form.add_error("correo", "Ese correo ya está registrado en otra cuenta.")
+    if celular and Usuario.objects.filter(whatsapp=celular).exclude(pk=usuario.pk).exists():
+        form.add_error("celular", "Ese número ya está registrado en otra cuenta.")
+    return correo, celular
 
 
 class EmpresaForm(forms.ModelForm):
@@ -125,6 +146,9 @@ class IngresoDNIForm(forms.Form):
 class ConfirmarDNIForm(forms.Form):
     """Primer ingreso: el postulante confirma los datos de RENIEC. Solo se pide lo indispensable."""
 
+    correo = forms.EmailField(label="Correo electrónico", required=False,
+                              help_text="Opcional ahora; aquí te llegarán las respuestas de los empleadores.")
+
     whatsapp = forms.CharField(label="WhatsApp", max_length=9, required=False, validators=[validar_whatsapp],
                                help_text="Opcional. Para que los empleadores puedan contactarte.",
                                widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
@@ -135,6 +159,12 @@ class ConfirmarDNIForm(forms.Form):
         if numero and Usuario.objects.filter(whatsapp=numero).exists():
             raise forms.ValidationError("Este número ya está registrado en otra cuenta.")
         return numero
+
+    def clean_correo(self):
+        correo = (self.cleaned_data.get("correo") or "").strip().lower()
+        if correo and Usuario.objects.filter(email__iexact=correo).exists():
+            raise forms.ValidationError("Este correo ya está registrado en otra cuenta.")
+        return correo
 
 
 class IngresarEmpleadorForm(AuthenticationForm):

@@ -6,10 +6,41 @@
   <a class="boton secundario" href="{% url 'cuentas:cv' %}">Ver y descargar mi CV</a>
 </div>
 {% if not perfil.completo %}
-  <div class="aviso">Para postular necesitas completar al menos <b>formación</b>, <b>habilidades</b> y el <b>distrito donde vives</b>.</div>
+  <div class="aviso">Para puestos profesionales y técnicos completa tu <b>formación</b> y tus <b>habilidades</b>. Agrega tu <b>distrito</b> para ver primero las ofertas cercanas.</div>
 {% endif %}
 <form method="post" class="tarjeta">{% csrf_token %}
   {% include "_form.html" %}
   <button class="boton" type="submit">Guardar perfil</button>
 </form>
+
+<section class="tarjeta" id="documentos">
+  <h2>Mis documentos (PDF)</h2>
+  <p class="fuente-dato">Para puestos profesionales y técnicos. Son privados: solo los ven los empleadores de las ofertas a las que postulas.
+    Para trabajos operativos (mesero, ayudante, repartidor…) no necesitas subir nada.</p>
+  <div class="tabla-contenedor">
+  <table>
+    <thead><tr><th>Documento</th><th>Archivo</th><th></th></tr></thead>
+    <tbody>
+    {% for tipo, nombre, doc in documentos %}
+      <tr>
+        <td>{{ nombre }}</td>
+        <td>{% if doc %}<a href="{% url 'cuentas:ver_documento' doc.pk %}" target="_blank" rel="noopener">{{ doc.nombre_archivo }}</a>
+            <div class="fuente-dato">{{ doc.paginas }} pág. · {{ doc.tamano_legible }} · {{ doc.subido|date:"d/m/Y" }}</div>
+            {% else %}<span class="fuente-dato">Sin subir</span>{% endif %}</td>
+        <td>{% if doc %}<form method="post" action="{% url 'cuentas:borrar_documento' doc.pk %}" data-confirmar="¿Eliminar este documento?">{% csrf_token %}
+            <button class="boton peligro chico">Eliminar</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <form method="post" action="{% url 'cuentas:subir_documento' %}" enctype="multipart/form-data" class="acciones" style="margin-top:12px">{% csrf_token %}
+    <select name="tipo" style="width:auto" aria-label="Tipo de documento">
+      {% for v, n in tipos_documento %}<option value="{{ v }}">{{ n }}</option>{% endfor %}
+    </select>
+    <input type="file" name="archivo" accept="application/pdf,.pdf" required aria-label="Archivo PDF" style="max-width:280px">
+    <button class="boton chico" type="submit">Subir PDF</button>
+  </form>
+  <p class="fuente-dato">Solo PDF, máximo 5 MB. Si subes otro del mismo tipo, se usará el más reciente.</p>
+</section>
 {% endblock %}

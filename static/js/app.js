@@ -72,6 +72,30 @@ document.addEventListener("DOMContentLoaded", function () {
     abrirFiltros.setAttribute("aria-expanded", abierto ? "true" : "false");
   });
 
+  // ---------- Publicar oferta: los requisitos se adaptan al tipo de puesto ----------
+  var radiosNivel = document.querySelectorAll("input[name=nivel]");
+  if (radiosNivel.length) {
+    var marcar = function (campo, valor) {
+      var c = document.querySelector("[data-requisito=" + campo + "]");
+      if (c) c.checked = valor;
+    };
+    var aplicarNivel = function (nivel, inicial) {
+      if (inicial) return;  // al editar, se respetan las casillas guardadas
+      if (nivel === "profesional") { marcar("requiere_cv", true); }
+      else { marcar("requiere_cv", false); marcar("requiere_titulo", false); marcar("requiere_certificados", false); }
+    };
+    radiosNivel.forEach(function (r) { r.addEventListener("change", function () { aplicarNivel(r.value); }); });
+    // Si marca "Profesional" o "Técnico" en tipo de empleo, se sugiere el tipo de puesto profesional
+    document.querySelectorAll("input[name=tipos_empleo]").forEach(function (c) {
+      c.addEventListener("change", function () {
+        if (c.checked && (c.value === "profesional" || c.value === "tecnico")) {
+          var p = document.querySelector("input[name=nivel][value=profesional]");
+          if (p && !p.checked) { p.checked = true; aplicarNivel("profesional"); }
+        }
+      });
+    });
+  }
+
   // ---------- Panel de trabajos: los resultados se actualizan solos ----------
   var filtros = document.querySelector("form[data-filtros]");
   var resultados = document.getElementById("resultados");

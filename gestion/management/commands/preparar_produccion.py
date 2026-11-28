@@ -38,11 +38,20 @@ class Command(BaseCommand):
                       "last_name": "TRABAJA +", "acepto_tratamiento_datos": timezone.now()})
         if mod.email and mod.email.endswith("@demo.trabajamas"):
             mod.email = None
-        if clave:
+        import hashlib
+        import hmac
+        from django.conf import settings
+        # Huella con la SECRET_KEY: permite saber si la variable cambió sin guardar la contraseña.
+        huella = hmac.new(settings.SECRET_KEY.encode(), clave.encode(), hashlib.sha256).hexdigest() if clave else ""
+        if clave and (creado or mod.clave_inicial_huella != huella):
+            # Se aplica solo cuando el valor de la variable es nuevo: si el moderador ya la cambió, no se pisa.
             mod.set_password(clave)
-        elif creado:
+            mod.clave_inicial_huella = huella
+            mod.debe_cambiar_clave = True
+        elif not clave and creado:
             clave = "Mod-" + secrets.token_urlsafe(10)
             mod.set_password(clave)
+            mod.debe_cambiar_clave = True
             self.stdout.write(self.style.WARNING(f"Contraseña inicial del moderador: {clave} "
                                                  "(defínela en Render con la variable CLAVE_MODERADOR)"))
         mod.save()

@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib.auth.views import LoginView
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -167,6 +168,7 @@ def confirmar_dni(request):
             ahora = timezone.now()
             usuario = Usuario(rol="joven", documento=datos["dni"], first_name=datos["nombres"][:150],
                               last_name=datos["apellidos"][:150], whatsapp=form.cleaned_data["whatsapp"] or None,
+                              email=form.cleaned_data.get("correo") or None,
                               acepto_tratamiento_datos=ahora, identidad_verificada=ahora)
             usuario.set_unusable_password()  # el postulante no usa contraseña
             usuario.save()
@@ -211,10 +213,19 @@ def perfil(request):
             form.fields[campo].disabled = True
             form.fields[campo].help_text = "Dato validado con RENIEC."
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Perfil guardado.")
-        return redirect("cuentas:perfil")
-    return render(request, "cuentas/perfil.html", {"form": form, "perfil": perfil})
+        from .forms import _correo_y_celular_libres
+        correo, celular = _correo_y_celular_libres(form, request.user)
+        if not form.errors:
+            form.save()
+            request.user.email, request.user.whatsapp = correo or None, celular or None
+            request.user.save(update_fields=["email", "whatsapp"])
+            messages.success(request, "Perfil guardado.")
+            return redirect("cuentas:perfil")
+    from .models import Documento
+    documentos = {t: perfil.documento_actual(t) for t, _ in Documento.Tipo.choices}
+    return render(request, "cuentas/perfil.html", {
+        "form": form, "perfil": perfil, "tipos_documento": Documento.Tipo.choices,
+        "documentos": [(t, n, documentos[t]) for t, n in Documento.Tipo.choices]})
 
 
 @login_required
@@ -297,3 +308,71 @@ def recuperar_contrasena(request):
             request.session["correo_oculto"] = _ocultar_correo(usuario.email)
     return render(request, "cuentas/recuperar.html", {
         "form": form, "resultado": resultado, "correo_oculto": request.session.get("correo_oculto", "")})
+
+
+class CambiarClave(__import__("django.contrib.auth.views", fromlist=["PasswordChangeView"]).PasswordChangeView):
+    template_name = "cuentas/cambiar_clave.html"
+
+    def get_success_url(self):
+        return reverse("cuentas:clave_cambiada")
+
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        if self.request.user.debe_cambiar_clave:
+            self.request.user.debe_cambiar_clave = False
+            self.request.user.save(update_fields=["debe_cambiar_clave"])
+        registrar(self.request.user, "Cambió su contraseña", self.request.user)
+        return respuesta
+
+
+@login_required
+def ver_documento(request, pk):
+    """Muestra el PDF solo a quien tiene permiso. Nunca hay un enlace público al archivo."""
+    from django.http import Http404
+    from .documentos import puede_ver, respuesta_pdf
+    from .models import Documento
+    doc = Documento.objects.filter(pk=pk).first()
+    if not doc or not puede_ver(request.user, doc):
+        raise Http404
+    if doc.propietario_id != request.user.id:
+        registrar(request.user, "Vio un documento", doc, doc.get_tipo_display())
+    return respuesta_pdf(doc, descargar=request.GET.get("descargar") == "1")
+
+
+@solo("joven")
+def subir_documento(request):
+    from django import forms as f
+    from .documentos import CampoPDF, guardar_documento
+    from .models import Documento
+
+    class SubirForm(f.Form):
+        tipo = f.ChoiceField(choices=Documento.Tipo.choices)
+        archivo = CampoPDF(label="Archivo PDF")
+
+    form = SubirForm(request.POST, request.FILES) if request.method == "POST" else None
+    if form is not None and form.is_valid():
+        doc = guardar_documento(request.user, form.cleaned_data["tipo"], form.cleaned_data["archivo"])
+        registrar(request.user, "Subió documento", doc, f"{doc.paginas} página(s)")
+        messages.success(request, f"{doc.get_tipo_display()} guardado ({doc.paginas} página(s)).")
+    elif form is not None:
+        for errores in form.errors.values():
+            for e in errores:
+                messages.error(request, e)
+    return redirect(f"{reverse('cuentas:perfil')}#documentos")
+
+
+@require_POST
+@solo("joven")
+def borrar_documento(request, pk):
+    from .models import Documento
+    from ofertas.models import Postulacion
+    from django.db.models import Q
+    doc = get_object_or_404(Documento, pk=pk, propietario=request.user)
+    usado = Postulacion.objects.filter(Q(cv=doc) | Q(titulo=doc) | Q(certificados=doc)).exclude(
+        estado__in=["retirada", "no_seleccionada"]).exists()
+    if usado:
+        messages.warning(request, "Este documento está en una postulación en curso; sube uno nuevo en su lugar.")
+    else:
+        doc.delete()
+        messages.success(request, "Documento eliminado.")
+    return redirect(f"{reverse('cuentas:perfil')}#documentos")

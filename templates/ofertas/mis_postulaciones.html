@@ -12,6 +12,15 @@
       </div>
       <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
     </div>
+    {% if p.respondida_en %}
+      <div class="respuesta-empleador {{ p.estado }}">
+        {% if p.estado == "entrevista" %}<b>📅 Entrevista:</b> {{ p.entrevista_fecha|date:"l d/m/Y" }} a las {{ p.entrevista_hora|time:"H:i" }} · {{ p.get_entrevista_modalidad_display }}{% if p.entrevista_lugar %} · {{ p.entrevista_lugar }}{% endif %}
+        {% elif p.estado == "seleccionada" %}<b>🎉 ¡Tu postulación fue aceptada!</b>
+        {% elif p.estado == "no_seleccionada" %}<b>Esta vez no fuiste seleccionado(a).</b> ¡Sigue postulando!{% endif %}
+        {% if p.respuesta_mensaje %}<div>«{{ p.respuesta_mensaje }}»</div>{% endif %}
+        {% if p.correo_enviado_en %}<small>Te enviamos el detalle a {{ p.correo }}.</small>{% endif %}
+      </div>
+    {% endif %}
     {% if p.se_puede_retirar %}
     <form method="post" action="{% url 'ofertas:retirar' p.pk %}" style="margin-top:8px"
           data-confirmar="¿Retirar tu postulación a «{{ p.oferta.titulo }}»? Podrás volver a postular mientras la oferta esté vigente.">{% csrf_token %}

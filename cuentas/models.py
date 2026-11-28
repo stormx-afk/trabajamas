@@ -26,6 +26,10 @@ class Usuario(AbstractUser):
         "DNI o RUC", max_length=11, null=True, blank=True, db_index=True,
         help_text="Postulante: DNI. Empleador: RUC si es empresa o DNI si es persona natural.",
     )
+    debe_cambiar_clave = models.BooleanField(
+        default=False, help_text="Si es verdadero, al ingresar se le pide crear una contraseña nueva.")
+    clave_inicial_huella = models.CharField(max_length=64, blank=True, editable=False,
+                                            help_text="Huella (no la contraseña) de la última clave inicial aplicada.")
     identidad_verificada = models.DateTimeField(
         null=True, blank=True, help_text="Fecha en que el DNI/RUC se validó con RENIEC/SUNAT.")
     acepto_tratamiento_datos = models.DateTimeField(
@@ -67,6 +71,14 @@ class Usuario(AbstractUser):
 
 
 class PerfilJoven(models.Model):
+    class Disponibilidad(models.TextChoices):
+        COMPLETA = "completa", "Tiempo completo"
+        MANANAS = "mananas", "Mañanas"
+        TARDES = "tardes", "Tardes"
+        NOCHES = "noches", "Noches"
+        FINES = "fines", "Fines de semana"
+        FLEXIBLE = "flexible", "Horario flexible"
+
     """Datos del joven que se usan para postular y generar el CV (RF2)."""
 
     usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, related_name="perfil")
@@ -81,6 +93,7 @@ class PerfilJoven(models.Model):
     experiencia = models.TextField(blank=True, help_text="Una línea por trabajo. Ej.: Vendedor – Tienda X (2025, 6 meses)")
     habilidades = models.TextField(blank=True, help_text="Separadas por comas. Ej.: Excel, atención al cliente, quechua")
     rubros_interes = models.CharField(max_length=200, blank=True)
+    disponibilidad = models.CharField("disponibilidad de horario", max_length=10, choices=Disponibilidad.choices, blank=True)
     # Control del joven sobre qué datos ven los empleadores
     mostrar_whatsapp = models.BooleanField("mostrar mi WhatsApp a empleadores", default=True)
     mostrar_correo = models.BooleanField("mostrar mi correo a empleadores", default=True)
@@ -106,6 +119,9 @@ class PerfilJoven(models.Model):
     def completo(self):
         """Indicador 1: perfil completo = tiene formación, habilidades y lugar donde vive."""
         return bool(self.formacion.strip() and self.habilidades.strip() and (self.distrito_id or self.zona))
+
+    def documento_actual(self, tipo):
+        return self.usuario.documentos.filter(tipo=tipo).first()
 
     @property
     def lugar(self):
@@ -149,3 +165,33 @@ class Empresa(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+class Documento(models.Model):
+    """PDF del postulante (CV, título o constancia, certificados).
+    Se guarda dentro de la base de datos (no en una carpeta pública): así no se pierde cuando el servidor
+    se reinicia y solo se entrega a quien tiene permiso (el dueño, el empleador al que postuló o un moderador)."""
+
+    class Tipo(models.TextChoices):
+        CV = "cv", "Currículum vitae (CV)"
+        TITULO = "titulo", "Constancia de egresado o título"
+        CERTIFICADOS = "certificados", "Certificados de estudios o especialización"
+
+    propietario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="documentos")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    nombre_archivo = models.CharField(max_length=150)
+    contenido = models.BinaryField()
+    tamano = models.PositiveIntegerField("tamaño en bytes")
+    paginas = models.PositiveSmallIntegerField(default=0)
+    huella = models.CharField(max_length=64)
+    subido = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-subido"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} de {self.propietario}"
+
+    @property
+    def tamano_legible(self):
+        return f"{self.tamano / 1024:.0f} KB" if self.tamano < 1024 * 1024 else f"{self.tamano / 1048576:.1f} MB"

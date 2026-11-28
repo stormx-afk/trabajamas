@@ -45,20 +45,27 @@ class Notificacion(models.Model):
         return self.texto
 
 
-def notificar(usuario, texto, enlace="", asunto=None):
-    """Crea el aviso y, si el usuario tiene correo y el envío está activo, también lo manda por correo."""
+def notificar(usuario, texto, enlace="", asunto=None, cuerpo_correo=None, correo=None):
+    """Crea el aviso en la plataforma y, si hay correo y el envío está activo, también lo manda por correo.
+    Devuelve True si el correo se envió."""
     if not usuario:
-        return None
-    n = Notificacion.objects.create(usuario=usuario, texto=texto[:240], enlace=enlace[:200])
-    if usuario.email:
-        from django.conf import settings as conf
-        from django.core.mail import send_mail
-        from .correo import correo_activo
-        if correo_activo():
-            base = conf.SITIO_URL.rstrip("/") if getattr(conf, "SITIO_URL", "") else ""
-            send_mail(asunto or "Tienes un aviso en TRABAJA +",
-                      f"{texto}\n\n{base}{enlace}\n\n— TRABAJA +", None, [usuario.email], fail_silently=True)
-    return n
+        return False
+    Notificacion.objects.create(usuario=usuario, texto=texto[:240], enlace=enlace[:200])
+    destino = correo or usuario.email
+    if not destino:
+        return False
+    from django.conf import settings as conf
+    from django.core.mail import send_mail
+    from .correo import correo_activo
+    if not correo_activo():
+        return False
+    base = getattr(conf, "SITIO_URL", "").rstrip("/")
+    cuerpo = cuerpo_correo or texto
+    cuerpo = f"{cuerpo}\n\nVer en TRABAJA +: {base}{enlace}\n\n— TRABAJA + · Plataforma de empleo del Perú"
+    try:
+        return send_mail(asunto or "Tienes un aviso en TRABAJA +", cuerpo, None, [destino], fail_silently=False) > 0
+    except Exception:
+        return False
 
 
 class Encuesta(models.Model):

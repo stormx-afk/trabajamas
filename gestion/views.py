@@ -86,10 +86,11 @@ def clave_temporal(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk, rol="empleador")
     clave = "-".join(secrets.token_hex(2) for _ in range(3))  # p. ej. 3fa1-09bc-77e2
     usuario.set_password(clave)
-    usuario.save(update_fields=["password"])
+    usuario.debe_cambiar_clave = True
+    usuario.save(update_fields=["password", "debe_cambiar_clave"])
     registrar(request.user, "Generó contraseña temporal", usuario)
     messages.warning(request, f"Contraseña temporal para {usuario.empresa if hasattr(usuario, 'empresa') else usuario}: "
-                              f"{clave} — Dísela por teléfono y pídele que la cambie al ingresar. No se volverá a mostrar.")
+                              f"{clave} — Dísela por teléfono. Al ingresar, el sistema le pedirá crear una nueva. No se volverá a mostrar.")
     return redirect(request.POST.get("volver") or "gestion:panel")
 
 
