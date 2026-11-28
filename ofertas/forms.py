@@ -54,13 +54,22 @@ def configurar_ubigeo(form, distrito_inicial=None, requerido=True):
     form.order_fields(orden[:i] + ["departamento", "provincia"] + orden[i:])
 
 
+from .catalogos import CIUDADES, NIVELES_ESTUDIO, RANGOS_SALARIO
+
+
 class FiltroForm(UbigeoMixin, forms.Form):
-    q = forms.CharField(label="Buscar", required=False,
-                        widget=forms.TextInput(attrs={"placeholder": "Ej.: mesero, ventas, Excel", "type": "search"}))
+    q = forms.CharField(label="Puesto o palabra clave", required=False,
+                        widget=forms.TextInput(attrs={"placeholder": "Ej.: mesero, contador, ventas", "type": "search"}))
+    ciudad = forms.ChoiceField(label="Ciudad", required=False, choices=[("", "Todas las ciudades")] + CIUDADES)
+    salario = forms.ChoiceField(label="Salario mensual", required=False, choices=[("", "Cualquier salario")] + RANGOS_SALARIO)
+    nivel_estudios = forms.ChoiceField(label="Nivel de estudios", required=False,
+                                       choices=[("", "Cualquier nivel")] + NIVELES_ESTUDIO)
+    confirmacion = forms.ChoiceField(label="Estado de la oferta", required=False, choices=[
+        ("", "Confirmadas y por confirmar"), ("confirmado", "Solo CONFIRMADO"), ("por_confirmar", "Solo POR CONFIRMAR")])
     departamento = forms.ChoiceField(label="Región o departamento", required=False)
     provincia = forms.ChoiceField(required=False)
     distrito = forms.ChoiceField(required=False)
-    rubro = forms.ChoiceField(label="Rubro laboral", choices=[("", "Todos los rubros")] + RUBROS, required=False)
+    rubro = forms.ChoiceField(label="Categoría laboral", choices=[("", "Todas las categorías")] + RUBROS, required=False)
     tipo_empleo = forms.ChoiceField(label="Tipo de empleo", choices=[("", "Todos los tipos")] + TIPOS_EMPLEO, required=False)
     jornada = forms.ChoiceField(label="Jornada laboral", choices=[("", "Cualquier jornada")] + JORNADAS, required=False)
     tipo = forms.ChoiceField(label="Modalidad", choices=[("", "Empleo y prácticas")] + TIPOS_CONTRATO, required=False)
@@ -91,7 +100,10 @@ class OfertaForm(forms.ModelForm):
     class Meta:
         model = Oferta
         fields = ["titulo", "rubro", "distrito", "referencia", "tipo_contrato", "tipos_empleo",
-                  "jornada", "sueldo", "vacantes", "descripcion", "requisitos", "contacto_whatsapp", "fecha_vencimiento"]
+                  "jornada", "horario", "sueldo_monto", "sueldo", "vacantes", "descripcion", "requisitos", "nivel",
+                  "nivel_estudios", "experiencia_minima", "requiere_cv", "requiere_titulo",
+                  "requiere_certificados", "requiere_experiencia", "correo_contacto", "contacto_whatsapp",
+                  "fecha_vencimiento"]
         widgets = {
             "descripcion": forms.Textarea(attrs={"rows": 4}),
             "requisitos": forms.Textarea(attrs={"rows": 3}),
@@ -107,8 +119,44 @@ class OfertaForm(forms.ModelForm):
         self.fields["tipos_empleo"].queryset = TipoEmpleo.objects.all()
         self.fields["tipos_empleo"].required = True
         self.fields["tipos_empleo"].help_text = "Marca todos los que correspondan."
-        self.fields["rubro"].choices = [("", "Elige el rubro")] + RUBROS
+        self.fields["rubro"].choices = [("", "Elige la categoría")] + RUBROS
+        self.fields["nivel"].widget = forms.RadioSelect(choices=Oferta.Nivel.choices, attrs={"data-nivel": "1"})
+        self.fields["nivel"].label = "¿Qué tipo de puesto es?"
+        self.fields["nivel"].required = False  # si no se elige, se trata como operativo
+        for campo in ("requiere_cv", "requiere_titulo", "requiere_certificados", "requiere_experiencia"):
+            self.fields[campo].widget.attrs["data-requisito"] = campo
+        self.fields["requiere_cv"].help_text = ("Profesional o técnico: el CV viene marcado. Operativo: no se pide CV "
+                                                 "ni título, salvo que tú lo marques.")
         self.fields["jornada"].choices = [("", "Elige la jornada")] + JORNADAS
+        self.fields["nivel_estudios"].required = False
+        self.fields["titulo"].label = "Nombre del puesto"
+        self.fields["rubro"].label = "Categoría"
+        self.fields["tipo_contrato"].label = "Tipo de contrato"
+        self.fields["tipos_empleo"].label = "Condiciones del empleo"
+        self.fields["sueldo_monto"].widget.attrs.update({"min": 0, "step": 10, "placeholder": "Ej.: 1300"})
+        self.fields["sueldo"].widget.attrs["placeholder"] = "Ej.: + propinas"
+        self.fields["horario"].widget.attrs["placeholder"] = "Lunes a sábado, 8:00 a. m. a 4:00 p. m."
+        self.fields["referencia"].label = "Dirección o referencia"
+
+    # Grupos del formulario de publicación (se muestran como secciones cortas)
+    SECCIONES = [
+        ("1. El puesto", ["titulo", "rubro", "nivel", "descripcion", "vacantes"]),
+        ("2. Requisitos y documentos", ["requisitos", "nivel_estudios", "experiencia_minima", "requiere_cv",
+                                        "requiere_titulo", "requiere_certificados", "requiere_experiencia"]),
+        ("3. Salario y horario", ["sueldo_monto", "sueldo", "horario", "jornada", "tipo_contrato", "tipos_empleo"]),
+        ("4. Ubicación y contacto", ["departamento", "provincia", "distrito", "referencia", "correo_contacto",
+                                     "contacto_whatsapp", "fecha_vencimiento"]),
+    ]
+
+    def secciones(self):
+        usados = set()
+        for titulo, campos in self.SECCIONES:
+            presentes = [self[c] for c in campos if c in self.fields]
+            usados.update(c for c in campos if c in self.fields)
+            yield titulo, presentes
+        resto = [self[c] for c in self.fields if c not in usados and not self[c].is_hidden]
+        if resto:
+            yield "Otros datos", resto
 
 
     def clean_fecha_vencimiento(self):
@@ -119,6 +167,12 @@ class OfertaForm(forms.ModelForm):
         if fecha > hoy + timedelta(days=MAX_DIAS_VIGENCIA):
             raise forms.ValidationError(f"Una oferta puede estar vigente como máximo {MAX_DIAS_VIGENCIA} días.")
         return fecha
+
+    def clean_nivel(self):
+        return self.cleaned_data.get("nivel") or Oferta.Nivel.OPERATIVO
+
+    def clean_nivel_estudios(self):
+        return self.cleaned_data.get("nivel_estudios") or "sin_requisito"
 
     def clean(self):
         datos = super().clean()
@@ -166,14 +220,86 @@ class OfertaExternaForm(OfertaForm):
         return datos
 
 
-class PostulacionForm(forms.ModelForm):
-    class Meta:
-        model = Postulacion
-        fields = ["mensaje"]
-        widgets = {"mensaje": forms.Textarea(attrs={"rows": 3, "placeholder": "Opcional: cuéntale al empleador por qué te interesa."})}
+class PostulacionForm(forms.Form):
+    """Se adapta a la oferta: un puesto operativo pide lo básico; uno profesional o técnico pide los documentos
+    que marcó el empleador. Lo que el postulante ya tiene guardado (correo, celular, CV…) no se le vuelve a pedir."""
+
+    def __init__(self, *args, oferta=None, usuario=None, **kwargs):
+        from cuentas.documentos import CampoPDF
+        from cuentas.models import PerfilJoven, validar_whatsapp
+        super().__init__(*args, **kwargs)
+        self.oferta, self.usuario = oferta, usuario
+        perfil = getattr(usuario, "perfil", None) if usuario is not None and usuario.is_authenticated else None
+        self.perfil = perfil
+        f = self.fields
+        f["correo"] = forms.EmailField(label="Correo para recibir la respuesta", required=True,
+                                       initial=getattr(usuario, "email", "") or "")
+        f["celular"] = forms.CharField(label="Celular", max_length=9, validators=[validar_whatsapp],
+                                       initial=getattr(usuario, "whatsapp", "") or "",
+                                       widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
+        if not oferta.es_profesional:
+            f["disponibilidad"] = forms.ChoiceField(label="Disponibilidad de horario",
+                                                    choices=[("", "Elige una opción")] + PerfilJoven.Disponibilidad.choices,
+                                                    initial=getattr(perfil, "disponibilidad", ""))
+        elif perfil is None or not perfil.formacion.strip():
+            f["formacion"] = forms.CharField(label="Tu formación", widget=forms.Textarea(attrs={"rows": 2}),
+                                             help_text="Ej.: Contabilidad – UNA Puno (egresado 2025)")
+        f["experiencia"] = forms.CharField(
+            label="Experiencia laboral" + ("" if oferta.requiere_experiencia else " (si tienes)"),
+            required=oferta.requiere_experiencia, initial=getattr(perfil, "experiencia", ""),
+            widget=forms.Textarea(attrs={"rows": 2, "maxlength": 1500}),
+            help_text="Puestos, lugares y tiempo. Ej.: Mozo – Restaurante X (2025, 6 meses)")
+        self.documentos_guardados = {}
+        for tipo, requerido, etiqueta in [("cv", oferta.requiere_cv, "CV actualizado"),
+                                          ("titulo", oferta.requiere_titulo, "Constancia de egresado o título"),
+                                          ("certificados", oferta.requiere_certificados, "Certificados")]:
+            guardado = perfil.documento_actual(tipo) if perfil else None
+            if requerido or (oferta.es_profesional and tipo == "cv"):
+                self.documentos_guardados[tipo] = guardado
+                ayuda = (f"Ya tienes guardado «{guardado.nombre_archivo}». Sube otro solo si quieres cambiarlo."
+                         if guardado else "Solo PDF, máximo 5 MB.")
+                f[tipo] = CampoPDF(label=f"{etiqueta} (PDF)", required=bool(requerido and not guardado), help_text=ayuda)
+        f["mensaje"] = forms.CharField(label="Mensaje al empleador", required=False, max_length=500,
+                                       widget=forms.Textarea(attrs={"rows": 2, "maxlength": 500,
+                                                                    "placeholder": "Opcional: por qué te interesa el puesto"}))
+
+    def clean(self):
+        from cuentas.models import Usuario
+        d = super().clean()
+        u = self.usuario
+        if d.get("correo") and Usuario.objects.filter(email__iexact=d["correo"]).exclude(pk=u.pk).exists():
+            self.add_error("correo", "Ese correo ya está registrado en otra cuenta.")
+        if d.get("celular") and Usuario.objects.filter(whatsapp=d["celular"]).exclude(pk=u.pk).exists():
+            self.add_error("celular", "Ese número ya está registrado en otra cuenta.")
+        return d
 
 
 class ReporteForm(forms.ModelForm):
     class Meta:
         model = Reporte
         fields = ["motivo", "detalle"]
+
+
+class RespuestaForm(forms.Form):
+    """Respuesta del empleador a una postulación: aceptar, rechazar o citar a entrevista."""
+    accion = forms.ChoiceField(choices=[("aceptar", "Aceptar"), ("rechazar", "Rechazar"), ("entrevista", "Solicitar entrevista")])
+    mensaje = forms.CharField(label="Mensaje para el postulante", required=False, max_length=1000,
+                              widget=forms.Textarea(attrs={"rows": 3, "maxlength": 1000}))
+    fecha = forms.DateField(label="Fecha", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    hora = forms.TimeField(label="Hora", required=False, widget=forms.TimeInput(attrs={"type": "time"}))
+    modalidad = forms.ChoiceField(label="Modalidad", required=False, choices=[
+        ("presencial", "Presencial"), ("virtual", "Virtual (videollamada)"), ("telefonica", "Por teléfono")])
+    lugar = forms.CharField(label="Lugar o enlace", required=False, max_length=200,
+                            help_text="Dirección, enlace de la videollamada o número desde el que llamarás.")
+
+    def clean(self):
+        d = super().clean()
+        if d.get("accion") == "entrevista":
+            for campo in ("fecha", "hora", "modalidad"):
+                if not d.get(campo):
+                    self.add_error(campo, "Obligatorio para la entrevista.")
+            if d.get("modalidad") in ("presencial", "virtual") and not d.get("lugar"):
+                self.add_error("lugar", "Indica la dirección o el enlace.")
+            if d.get("fecha") and d["fecha"] < timezone.localdate():
+                self.add_error("fecha", "La fecha ya pasó.")
+        return d

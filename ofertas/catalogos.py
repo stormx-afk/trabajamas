@@ -97,3 +97,30 @@ AYUDA_FUENTE = {
     "convocatoria": "Entidad y código de la convocatoria",
     "bolsa_univ": "Universidad o instituto",
 }
+
+
+# Nivel de estudios mínimo que pide la oferta
+NIVELES_ESTUDIO = [
+    ("sin_requisito", "Sin requisito de estudios"),
+    ("secundaria", "Secundaria completa"),
+    ("tecnico", "Técnico"),
+    ("universitario", "Universitario (estudiante o egresado)"),
+    ("titulado", "Titulado o colegiado"),
+]
+
+# Ciudades destacadas para la demostración (filtro rápido). Valor: código de provincia INEI.
+CIUDADES = [
+    ("2101", "Puno"),
+    ("2111", "Juliaca"),
+    ("0401", "Arequipa"),
+    ("0801", "Cusco"),
+    ("1501", "Lima"),
+]
+
+# Rangos de salario mensual para el filtro (S/)
+RANGOS_SALARIO = [
+    ("0-1130", "Hasta S/ 1,130"),
+    ("1130-2000", "S/ 1,130 a S/ 2,000"),
+    ("2000-3500", "S/ 2,000 a S/ 3,500"),
+    ("3500-", "Más de S/ 3,500"),
+]

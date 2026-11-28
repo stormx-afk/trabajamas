@@ -528,7 +528,7 @@ body { background: var(--fondo-claro); }
 .mini-resumen span { font-size: .8rem; opacity: .95; }
 .aviso-entrevista { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 12px;
   background: #fff4dd; border: 1px solid #f0d9a6; color: #5c4100; text-decoration: none; }
-.ciudades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.ciudades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ciudad { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; background: #fff; border: 1px solid var(--borde);
   border-radius: 14px; padding: 14px; text-decoration: none; color: var(--texto); transition: transform .15s, box-shadow .15s; }
 .ciudad:hover { transform: translateY(-2px); box-shadow: 0 8px 18px #17305c1f; }
@@ -615,3 +615,18 @@ body { background: var(--fondo-claro); }
   .barra-fila { grid-template-columns: 1fr auto; row-gap: 4px; }
   .barra-pista { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* CONFIRMADO / POR CONFIRMAR */
+.sello { display: inline-flex; align-items: center; gap: 4px; width: fit-content; font-size: .74rem; font-weight: 800;
+  letter-spacing: .04em; border-radius: 6px; padding: 2px 8px; margin: 2px 0 6px; }
+.sello.grande { font-size: .82rem; padding: 4px 10px; margin-top: 6px; }
+.sello.confirmado { background: #e3f3ea; color: #17643f; border: 1px solid #b9e0c9; }
+.sello.por-confirmar { background: #fff1d6; color: #7a4b00; border: 1px solid #f0cf8f; }
+.aviso-por-confirmar { background: #fff6e3; border: 1px solid #f0cf8f; color: #5c3b00; border-radius: 10px; padding: 10px 12px;
+  font-size: .92rem; margin-bottom: 10px; }
+.boton[disabled] { background: #c9ced8 !important; color: #5b616b !important; cursor: not-allowed; }
+
+.sesion-activa { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; background: rgba(255,255,255,.95);
+  border: 1px solid var(--borde); border-radius: 12px; padding: 8px 12px; margin-bottom: 14px; font-size: .93rem;
+  box-shadow: 0 6px 16px rgba(15,34,68,.1); }
+.sesion-activa form { margin: 0; }

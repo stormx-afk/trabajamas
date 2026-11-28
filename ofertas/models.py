@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cuentas.models import Empresa, validar_whatsapp
-from .catalogos import FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, TIPOS_EMPLEO, ZONAS
+from .catalogos import NIVELES_ESTUDIO, FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, TIPOS_EMPLEO, ZONAS
 
 PALABRAS_MENORES = {"de", "del", "la", "las", "los", "y", "el", "en"}
 
@@ -78,8 +78,8 @@ class OfertaQuerySet(models.QuerySet):
 
 class Oferta(models.Model):
     class Estado(models.TextChoices):
-        REVISION = "revision", "En revisión"
-        PUBLICADA = "publicada", "Publicada"
+        REVISION = "revision", "Pendiente"
+        PUBLICADA = "publicada", "Aprobada"
         RECHAZADA = "rechazada", "Rechazada"
         CERRADA = "cerrada", "Cerrada"
 
@@ -98,7 +98,28 @@ class Oferta(models.Model):
     tipo_contrato = models.CharField("modalidad", max_length=15, choices=TIPOS_CONTRATO, default="empleo")
     tipos_empleo = models.ManyToManyField(TipoEmpleo, blank=True, related_name="ofertas", verbose_name="tipo de empleo")
     jornada = models.CharField("jornada laboral", max_length=10, choices=JORNADAS)
-    sueldo = models.CharField(max_length=60, blank=True, help_text="Ej.: S/ 1,130 mensual, S/ 50 por día, a tratar")
+
+    class Nivel(models.TextChoices):
+        PROFESIONAL = "profesional", "Profesional o técnico"
+        OPERATIVO = "operativo", "Operativo o general"
+
+    nivel = models.CharField("tipo de puesto", max_length=12, choices=Nivel.choices, default=Nivel.OPERATIVO,
+                             help_text="Profesional o técnico: egresados, profesionales y técnicos. "
+                                       "Operativo o general: no requiere formación universitaria o técnica.")
+    requiere_cv = models.BooleanField("pedir CV (PDF)", default=False)
+    requiere_titulo = models.BooleanField("pedir constancia de egresado o título (PDF)", default=False)
+    requiere_certificados = models.BooleanField("pedir certificados de estudios o especialización (PDF)", default=False)
+    requiere_experiencia = models.BooleanField("pedir experiencia laboral", default=False)
+    sueldo = models.CharField("detalle del sueldo", max_length=60, blank=True,
+                              help_text="Opcional. Ej.: + propinas, + comisiones, S/ 50 por día")
+    sueldo_monto = models.PositiveIntegerField("salario mensual (S/)", null=True, blank=True,
+                                               help_text="Monto mensual aproximado. Déjalo vacío si es a tratar.")
+    horario = models.CharField(max_length=80, blank=True, help_text="Ej.: Lunes a sábado, 8:00 a. m. a 4:00 p. m.")
+    nivel_estudios = models.CharField("nivel de estudios", max_length=15, choices=NIVELES_ESTUDIO, default="sin_requisito")
+    experiencia_minima = models.CharField("experiencia que pides", max_length=120, blank=True,
+                                          help_text="Ej.: 1 año en atención al cliente. Vacío si no se necesita.")
+    correo_contacto = models.EmailField("correo de contacto", blank=True,
+                                        help_text="Opcional. Si lo dejas vacío se usa el correo de tu cuenta.")
     vacantes = models.PositiveSmallIntegerField(default=1)
     descripcion = models.TextField("descripción del trabajo")
     requisitos = models.TextField(blank=True)
@@ -111,7 +132,11 @@ class Oferta(models.Model):
     fecha_publicacion_original = models.DateField("publicada originalmente el", null=True, blank=True)
     fecha_vencimiento = models.DateField("vence el")
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.REVISION)
-    motivo_rechazo = models.CharField(max_length=200, blank=True)
+    motivo_rechazo = models.CharField(max_length=300, blank=True)
+    ia_decision = models.CharField("decisión de la IA", max_length=10, blank=True)
+    ia_motivos = models.TextField("observaciones de la IA", blank=True)
+    ia_riesgo = models.PositiveSmallIntegerField("riesgo según la IA (0-100)", null=True, blank=True)
+    ia_revisada_en = models.DateTimeField(null=True, blank=True)
     es_ejemplo = models.BooleanField(default=False, help_text="Oferta ficticia para la demostración.")
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="ofertas_creadas")
     revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -133,7 +158,15 @@ class Oferta(models.Model):
 
     @property
     def empleador(self):
-        return self.empresa.nombre if self.empresa else (self.nombre_empleador or "Empleador no indicado")
+        """Nombre público del empleador. Si es una persona natural sin nombre comercial propio,
+        no se muestra su nombre completo sino el protegido («Rosa Mam****»)."""
+        if self.empresa:
+            from cuentas.privacidad import _limpiar, nombre_protegido
+            e = self.empresa
+            if e.tipo_persona == "natural" and _limpiar(e.nombre).upper() == _limpiar(e.razon_social).upper():
+                return nombre_protegido(e.razon_social)
+            return e.nombre
+        return self.nombre_empleador or "Empleador no indicado"
 
     @property
     def vigente(self):
@@ -142,6 +175,24 @@ class Oferta(models.Model):
     @property
     def verificada(self):
         return bool(self.empresa and self.empresa.verificada)
+
+    @property
+    def confirmada(self):
+        """CONFIRMADO: la publicación pasó la revisión de contenido (estado Aprobada) Y el empleador está validado.
+        POR CONFIRMAR: el contenido ya se revisó, pero falta validar al empleador: se ve, pero no se puede postular.
+        Las ofertas externas las registra un moderador, así que cuentan como confirmadas."""
+        return self.empresa.verificada if self.empresa_id else True
+
+    @property
+    def etiqueta_confirmacion(self):
+        return "CONFIRMADO" if self.confirmada else "POR CONFIRMAR"
+
+    @property
+    def es_revision_demo(self):
+        return "demostración" in (self.ia_motivos or "").split("\n", 1)[0].lower()
+
+    def lista_ia_motivos(self):
+        return [m for m in self.ia_motivos.splitlines() if m.strip()]
 
     @property
     def iniciales(self):
@@ -176,6 +227,36 @@ class Oferta(models.Model):
         return self.get_zona_display() or "Lugar no indicado"
 
     @property
+    def sueldo_texto(self):
+        """Salario para mostrar: monto mensual y su detalle, o «A tratar»."""
+        if self.sueldo_monto:
+            base = f"S/ {self.sueldo_monto:,} mensual"
+            return f"{base} {self.sueldo}".strip() if self.sueldo and not self.sueldo.lower().startswith("s/") else base
+        return self.sueldo or "A tratar"
+
+    @property
+    def ciudad(self):
+        return self.distrito.provincia.nombre if self.distrito_id else ""
+
+    @property
+    def es_profesional(self):
+        return self.nivel == self.Nivel.PROFESIONAL
+
+    def documentos_pedidos(self):
+        """Lista de lo que debe presentar el postulante, para mostrarla en la oferta."""
+        lista = ["DNI (ya validado al ingresar)", "Nombres y apellidos", "Celular y correo"]
+        if self.requiere_cv:
+            lista.append("CV actualizado (PDF)")
+        if self.requiere_titulo:
+            lista.append("Constancia de egresado o título (PDF)")
+        if self.requiere_certificados:
+            lista.append("Certificados de estudios o especialización (PDF)")
+        lista.append("Experiencia laboral" if self.requiere_experiencia else "Experiencia laboral (si tienes)")
+        if not self.es_profesional:
+            lista.append("Disponibilidad de horario")
+        return lista
+
+    @property
     def es_practica(self):
         return self.tipo_contrato != "empleo"
 
@@ -185,8 +266,8 @@ class Postulacion(models.Model):
         ENVIADA = "enviada", "Enviada"
         VISTA = "vista", "Vista por el empleador"
         ENTREVISTA = "entrevista", "Citado a entrevista"
-        SELECCIONADA = "seleccionada", "Seleccionado"
-        NO_SELECCIONADA = "no_seleccionada", "No seleccionado"
+        SELECCIONADA = "seleccionada", "Aceptada"
+        NO_SELECCIONADA = "no_seleccionada", "No seleccionada"
         RETIRADA = "retirada", "Retirada por el postulante"
 
     FINALES = ("seleccionada", "no_seleccionada", "retirada")
@@ -195,6 +276,23 @@ class Postulacion(models.Model):
     joven = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="postulaciones")
     mensaje = models.TextField("mensaje al empleador", blank=True, max_length=500)
     estado = models.CharField(max_length=16, choices=Estado.choices, default=Estado.ENVIADA)
+    # Datos presentados al postular (copia del momento)
+    celular = models.CharField(max_length=9, blank=True)
+    correo = models.EmailField(blank=True)
+    disponibilidad = models.CharField(max_length=10, blank=True)
+    experiencia = models.TextField(blank=True, max_length=1500)
+    cv = models.ForeignKey("cuentas.Documento", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    titulo = models.ForeignKey("cuentas.Documento", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    certificados = models.ForeignKey("cuentas.Documento", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Respuesta del empleador
+    respuesta_mensaje = models.TextField("mensaje del empleador", blank=True, max_length=1000)
+    entrevista_fecha = models.DateField(null=True, blank=True)
+    entrevista_hora = models.TimeField(null=True, blank=True)
+    entrevista_modalidad = models.CharField(max_length=12, blank=True, choices=[
+        ("presencial", "Presencial"), ("virtual", "Virtual (videollamada)"), ("telefonica", "Por teléfono")])
+    entrevista_lugar = models.CharField("lugar o enlace", max_length=200, blank=True)
+    respondida_en = models.DateTimeField(null=True, blank=True)
+    correo_enviado_en = models.DateTimeField(null=True, blank=True)
     creada = models.DateTimeField(auto_now_add=True)
     actualizada = models.DateTimeField(auto_now=True)
 
@@ -247,3 +345,46 @@ class Reporte(models.Model):
 
     class Meta:
         ordering = ["atendido", "-creado"]
+
+
+class VistaOferta(models.Model):
+    """Postulante que abrió la oferta (uno por persona): son los «interesados» del panel del empleador."""
+
+    oferta = models.ForeignKey(Oferta, on_delete=models.CASCADE, related_name="vistas")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["oferta", "usuario"], name="una_vista_por_persona")]
+
+
+class Opinion(models.Model):
+    """Opinión de un postulante sobre su experiencia con un empleador y su proceso de selección.
+    Solo puede opinar quien postuló a una oferta de ese empleador. Se publica después de la moderación."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "En revisión"
+        APROBADA = "aprobada", "Publicada"
+        RECHAZADA = "rechazada", "No publicada"
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="opiniones")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="opiniones")
+    calificacion = models.PositiveSmallIntegerField("calificación (1 a 5)")
+    texto = models.TextField("tu experiencia", max_length=800)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE)
+    motivo = models.CharField("motivo de la moderación", max_length=200, blank=True)
+    es_ejemplo = models.BooleanField(default=False)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-creada"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "autor"], name="una_opinion_por_empresa")]
+
+    @property
+    def autor_publico(self):
+        """Nombre protegido: «Cristian Cru****» (primer nombre y 3 letras del apellido paterno)."""
+        return self.autor.nombre_protegido
+
+    @property
+    def estrellas(self):
+        return "★" * self.calificacion + "☆" * (5 - self.calificacion)
