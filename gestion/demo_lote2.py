@@ -1,5 +1,7 @@
 """
-Segundo lote de ofertas de DEMOSTRACIÓN (29): Puno 9, Arequipa 3, Cusco 5, Lima 12.
+Segundo lote de ofertas de DEMOSTRACIÓN. Versión 12: Puno se redujo (la región Puno tiene 6 empleos en total,
+2 de ellos en Juliaca, que vienen del primer lote) y se agregó la oferta de mesera de Miluzca Soncco Aquino.
+Original (versión 11): Puno 9, Arequipa 3, Cusco 5, Lima 12.
 Se suma a las 25 del primer lote (cargar_demo.py) sin borrarlas. Todo es ficticio.
 
 Las empresas con verificada=False dejan sus ofertas en POR CONFIRMAR: los postulantes las ven, pero no pueden postular
@@ -10,10 +12,10 @@ hasta que un moderador valide al empleador (entonces pasan solas a CONFIRMADO).
 EMPRESAS_2 = {
     # PUNO
     "titicaca_hotel": ("Hotel Mirador del Lago", "HOTEL MIRADOR DEL LAGO S.A.C. (DEMO)", "empresa", "gastronomia", "210101", True),
-    "cevicheria_puno": ("Cevichería La Totora", "ELENA CONDORI PARI (DEMO)", "natural", "gastronomia", "210101", True),
-    "ferreteria_puno": ("Ferretería El Altiplano Norte", "FERRETERÍA EL ALTIPLANO NORTE E.I.R.L. (DEMO)", "empresa", "comercio", "210101", True),
-    "clinica_puno": ("Policlínico Santa Rosa del Lago", "POLICLÍNICO SANTA ROSA DEL LAGO S.A.C. (DEMO)", "empresa", "salud", "210101", True),
-    "lavanderia_puno": ("Lavandería Brillo Andino", "WALTER QUISPE MAMANI (DEMO)", "natural", "servicios", "210101", False),
+    "ferreteria_puno": ("Ferretería El Altiplano Norte", "FERRETERÍA EL ALTIPLANO NORTE E.I.R.L. (DEMO)", "empresa", "comercio", "210501", True),
+    "clinica_puno": ("Policlínico Santa Rosa", "POLICLÍNICO SANTA ROSA S.A.C. (DEMO)", "empresa", "salud", "210801", True),
+    # Empleadora indicada por el usuario. Sin DNI, RUC, dirección, teléfono ni correo: quedan pendientes de completar.
+    "miluzca": ("Miluzca Soncco Aquino", "", "natural", "gastronomia", "210101", False),
     # AREQUIPA
     "callcenter_aqp": ("Contacto Sur Servicios", "CONTACTO SUR SERVICIOS S.A.C. (DEMO)", "empresa", "servicios", "040110", True),
     "taller_aqp": ("Taller Mecánico Los Volcanes", "JORGE LUIS ZEGARRA PAZ (DEMO)", "natural", "otros", "040109", True),
@@ -35,44 +37,28 @@ EMPRESAS_2 = {
 P, O = "profesional", "operativo"
 # Igual formato que OFERTAS en cargar_demo.py
 OFERTAS_2 = [
-    # ---------------- PUNO (9)
+    # ---------------- REGIÓN PUNO (4 aquí + 2 de Juliaca del primer lote = 6)
+    ("miluzca", "210101", "Mesera", "gastronomia", O, (0, 0, 0, 0), ["tiempo_completo"],
+     "flexible", "Por coordinar con la empleadora (dato pendiente de completar)", None, "", 1, "sin_requisito",
+     "Atención al cliente (de preferencia)",
+     "empleo", "Se requiere una mesera responsable, amable y con buena disposición para atender a los clientes en un "
+               "establecimiento de comida.\n\nFunciones principales:\n- Atender a los clientes.\n"
+               "- Recibir y registrar pedidos.\n- Servir alimentos y bebidas.\n"
+               "- Mantener limpia y ordenada el área de atención.\n- Brindar un trato amable a los clientes.",
+     "- Tener buen trato y comunicación.\n- Ser responsable y puntual.\n- Tener disponibilidad de horario.\n"
+     "- Tener experiencia en atención al cliente, de preferencia."),
     ("titicaca_hotel", "210101", "Recepcionista de hotel", "gastronomia", O, (0, 0, 0, 0), ["tiempo_completo"],
      "flexible", "Turnos rotativos de 8 horas (incluye fines de semana)", 1400, "", 2, "secundaria", "",
      "empleo", "Registro de huéspedes, reservas por teléfono y correo, cobro de estadías y orientación turística sobre el lago Titicaca.",
      "Trato amable. Inglés básico (deseable)."),
-    ("titicaca_hotel", "210101", "Camarista (limpieza de habitaciones)", "servicios", O, (0, 0, 0, 0), ["tiempo_completo"],
-     "manana", "Lunes a sábado, 7:00 a. m. a 3:00 p. m.", 1130, "", 2, "sin_requisito", "",
-     "empleo", "Limpieza y arreglo de habitaciones, cambio de sábanas y reposición de amenidades.",
-     "Ordenada(o) y puntual. No se necesita experiencia."),
-    ("titicaca_hotel", "210101", "Asistente de contabilidad", "administracion", P, (1, 0, 0, 1), ["tiempo_completo", "profesional"],
-     "diurna", "Lunes a viernes, 8:00 a. m. a 5:00 p. m.", 1800, "", 1, "universitario", "6 meses en registro contable",
-     "empleo", "Registro de compras, ventas y caja del hotel; conciliación de pagos con tarjeta y apoyo en el cierre mensual.",
-     "Egresado o bachiller de Contabilidad. Excel intermedio."),
-    ("cevicheria_puno", "210101", "Cocinero(a) de cevichería", "gastronomia", O, (0, 0, 0, 1), ["tiempo_completo"],
-     "manana", "Martes a domingo, 9:00 a. m. a 4:00 p. m.", 1500, "", 1, "sin_requisito", "1 año en cocina marina o de pescados",
-     "empleo", "Preparación de ceviches de trucha, chicharrón de pescado y platos del día.",
-     "Experiencia en cocina. Carné de sanidad vigente."),
-    ("cevicheria_puno", "210101", "Mozo / moza de fin de semana", "gastronomia", O, (0, 0, 0, 0), ["medio_tiempo", "temporal"],
-     "manana", "Sábados y domingos, 10:00 a. m. a 5:00 p. m.", 600, "+ propinas", 2, "sin_requisito", "",
-     "empleo", "Atención de mesas los fines de semana, toma de pedidos y cobro con Yape.",
-     "Disponibilidad los fines de semana."),
-    ("ferreteria_puno", "210101", "Vendedor(a) de ferretería", "comercio", O, (0, 0, 0, 0), ["tiempo_completo", "permanente"],
+    ("ferreteria_puno", "210501", "Vendedor(a) de ferretería", "comercio", O, (0, 0, 0, 0), ["tiempo_completo", "permanente"],
      "diurna", "Lunes a sábado, 8:00 a. m. a 6:00 p. m.", 1350, "+ comisiones", 1, "secundaria", "",
      "empleo", "Atención en mostrador, cotizaciones de materiales de construcción y despacho a obra.",
      "Conocimiento básico de materiales (deseable). Se capacita."),
-    ("clinica_puno", "210101", "Técnica(o) en enfermería", "salud", P, (1, 1, 0, 0), ["tiempo_completo", "tecnico"],
+    ("clinica_puno", "210801", "Técnica(o) en enfermería", "salud", P, (1, 1, 0, 0), ["tiempo_completo", "tecnico"],
      "flexible", "Turnos rotativos de 12 horas", 1600, "", 2, "tecnico", "",
      "empleo", "Apoyo en tópico y hospitalización: control de funciones vitales, preparación de pacientes y registro.",
      "Título técnico en Enfermería."),
-    ("lavanderia_puno", "210101", "Operario(a) de lavandería", "servicios", O, (0, 0, 0, 0), ["tiempo_completo"],
-     "diurna", "Lunes a sábado, 8:00 a. m. a 5:00 p. m.", 1130, "", 1, "sin_requisito", "",
-     "empleo", "Lavado, secado y planchado de prendas; recepción y entrega de pedidos a clientes.",
-     "Responsable. No se necesita experiencia."),
-    ("lavanderia_puno", "210101", "Repartidor(a) de lavandería (moto)", "transporte", O, (0, 0, 0, 0), ["medio_tiempo"],
-     "tarde", "Lunes a sábado, 2:00 p. m. a 7:00 p. m.", 800, "+ combustible", 1, "sin_requisito", "",
-     "empleo", "Recojo y entrega de ropa a domicilio dentro de la ciudad de Puno.",
-     "Licencia de moto y SOAT vigente."),
-    # ---------------- AREQUIPA (3)
     ("callcenter_aqp", "040110", "Asesor(a) de atención al cliente", "servicios", O, (0, 0, 0, 0), ["tiempo_completo"],
      "diurna", "Lunes a sábado, turnos de 6 horas", 1250, "+ bonos por metas", 8, "secundaria", "",
      "empleo", "Atención de llamadas y chat de clientes de una empresa de telefonía: consultas, reclamos y seguimiento.",

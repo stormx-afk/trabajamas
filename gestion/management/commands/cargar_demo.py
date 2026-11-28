@@ -154,6 +154,37 @@ OFERTAS = [
      "No se necesita experiencia, se enseña el oficio."),
 ]
 
+# Versión 12: la región Puno queda con 6 empleos (2 en Juliaca). Se retiran estas ofertas de demostración.
+RETIRADAS = {
+    ("altiplano", "Asistente contable"), ("altiplano", "Almacenero"), ("lenio", "Ayudante de cocina"),
+    ("qori", "Operario(a) de máquina tejedora"), ("fidel", "Repartidor con moto propia"),
+    ("titicaca_hotel", "Camarista (limpieza de habitaciones)"), ("titicaca_hotel", "Asistente de contabilidad"),
+    ("cevicheria_puno", "Cocinero(a) de cevichería"), ("cevicheria_puno", "Mozo / moza de fin de semana"),
+    ("lavanderia_puno", "Operario(a) de lavandería"), ("lavanderia_puno", "Repartidor(a) de lavandería (moto)"),
+}
+EMPRESAS_RETIRADAS = {"qori", "fidel", "cevicheria_puno", "lavanderia_puno"}
+OFERTAS_LOTE1 = [o for o in OFERTAS if (o[0], o[2]) not in RETIRADAS]
+
+# Datos iniciales del panel del moderador (identificados como demostración):
+# 5 publicaciones revisadas y aprobadas por el «moderador de demostración» ...
+APROBADAS_DEMO = [("altiplano", "Vendedor(a) de mostrador"), ("lenio", "Mozo / moza"),
+                  ("callcenter_aqp", "Asesor(a) de atención al cliente"), ("qosqo", "Mesero(a)"),
+                  ("retail_lima", "Promotor(a) de ventas")]
+# ... y 5 postulaciones: (DNI demo, oferta, estado)
+POSTULACIONES_DEMO = [("00000001", ("altiplano", "Vendedor(a) de mostrador"), "enviada"),
+                      ("00000002", ("altiplano", "Vendedor(a) de mostrador"), "entrevista"),
+                      ("00000001", ("lenio", "Mozo / moza"), "seleccionada"),
+                      ("00000003", ("callcenter_aqp", "Asesor(a) de atención al cliente"), "enviada"),
+                      ("00000002", ("qosqo", "Mesero(a)"), "enviada")]
+
+
+def usuario_de(clave):
+    """Usuario de ingreso de cada empleador de demostración."""
+    if clave in EMPRESAS and EMPRESAS[clave][5]:
+        return EMPRESAS[clave][5]
+    return f"demo-{clave}"
+
+
 POSTULANTES = [
     # (dni, nombres, apellidos, celular, disponibilidad, experiencia, formación)
     ("00000001", "LUCIA FERNANDA", "QUISPE MAMANI", "", "completa", "Vendedora en bodega familiar (2 años)", "Secundaria completa"),
@@ -209,18 +240,17 @@ class Command(BaseCommand):
         if opts["reiniciar"]:
             borrar_demo()
         existentes = Oferta.objects.filter(es_ejemplo=True, empresa__usuario__email__endswith="@" + DOMINIO)
-        if existentes.count() >= len(OFERTAS):
-            # Ya están: solo se mantienen aprobadas y vigentes para la presentación.
-            n = existentes.update(fecha_vencimiento=hoy + timedelta(days=30), estado=Oferta.Estado.PUBLICADA)
-            self._claves()
-            nuevas = self._lote2()
-            self.stdout.write(self.style.SUCCESS(f"Demostración: {n} ofertas renovadas (vencen en 30 días); "
-                                                 f"{nuevas} ofertas del segundo lote agregadas."))
+        if existentes.count() >= len(OFERTAS_LOTE1) and Usuario.objects.filter(documento="00000001").exists():
+            # Ya están: solo se renuevan las fechas (el estado de revisión lo fija _estado_revision).
+            n = existentes.update(fecha_vencimiento=hoy + timedelta(days=30))
+            self._completar(f"Demostración: {n} ofertas renovadas (vencen en 30 días)")
             return
         borrar_demo()
         ahora = timezone.now()
         empresas = {}
         for clave, (nombre, razon, tipo, rubro, distrito, usuario_ingreso) in EMPRESAS.items():
+            if clave in EMPRESAS_RETIRADAS:
+                continue
             u = Usuario(rol="empleador", username=usuario_ingreso or f"demo-{clave}", email=f"{clave}@{DOMINIO}",
                         first_name=nombre[:150], acepto_tratamiento_datos=ahora)
             u.set_unusable_password()
@@ -233,7 +263,7 @@ class Command(BaseCommand):
         tipos = {t.codigo: t for t in TipoEmpleo.objects.all()}
         ofertas = []
         for i, (emp, dist, puesto, rubro, nivel, docs, cod_tipos, jornada, horario, monto, detalle, vacantes,
-                estudios, experiencia, contrato, desc, req) in enumerate(OFERTAS):
+                estudios, experiencia, contrato, desc, req) in enumerate(OFERTAS_LOTE1):
             o = Oferta.objects.create(
                 empresa=empresas[emp], titulo=puesto, rubro=rubro, distrito_id=dist, tipo_contrato=contrato,
                 jornada=jornada, horario=horario, sueldo_monto=monto, sueldo=detalle, vacantes=vacantes,
@@ -274,31 +304,6 @@ class Command(BaseCommand):
                                            contenido=titulo, tamano=len(titulo), paginas=1,
                                            huella=f"{zlib.crc32(titulo):08x}")
 
-        # Postulaciones a las ofertas de la cuenta «empresa.demo» (Comercial Altiplano Sur)
-        vendedor, contador, almacen = ofertas[0], ofertas[1], ofertas[2]
-        mozo = ofertas[3]
-        datos = [
-            (lucia, vendedor, Postulacion.Estado.ENVIADA, {}),
-            (carlos, almacen, Postulacion.Estado.ENTREVISTA,
-             dict(entrevista_fecha=hoy + timedelta(days=2), entrevista_hora="10:00", entrevista_modalidad="presencial",
-                  entrevista_lugar="Almacén central, Juliaca (dirección de demostración)",
-                  respuesta_mensaje="Trae tu DNI y ropa cómoda.", respondida_en=ahora)),
-            (mariela, contador, Postulacion.Estado.ENVIADA, dict(cv=doc_cv, titulo=doc_tit)),
-            (lucia, mozo, Postulacion.Estado.SELECCIONADA,
-             dict(respuesta_mensaje="Te esperamos el martes a las 4:30 p. m.", respondida_en=ahora)),
-        ]
-        for joven, oferta, estado, extra in datos:
-            perfil = joven.perfil
-            p = Postulacion.objects.create(oferta=oferta, joven=joven, estado=estado, correo=joven.email,
-                                           celular="", disponibilidad=perfil.disponibilidad,
-                                           experiencia=perfil.experiencia, **extra)
-            p.historial.create(estado=Postulacion.Estado.ENVIADA, cambiado_por=joven, nota="Postulación de demostración")
-            if estado != Postulacion.Estado.ENVIADA:
-                p.historial.create(estado=estado, cambiado_por=oferta.empresa.usuario, nota="Respuesta de demostración")
-        for joven in jovenes:
-            for o in ofertas[:6] + ofertas[7:10]:
-                VistaOferta.objects.get_or_create(oferta=o, usuario=joven)
-
         for autor, emp, nota, texto in [
             (lucia, "lenio", 5, "Me respondieron en dos días y la entrevista fue puntual. Explicaron bien el horario y el pago."),
             (carlos, "altiplano", 4, "El proceso fue ordenado. Me citaron por la plataforma y me dijeron qué llevar."),
@@ -306,12 +311,119 @@ class Command(BaseCommand):
         ]:
             Opinion.objects.create(empresa=empresas[emp], autor=autor, calificacion=nota, texto=texto,
                                    estado=Opinion.Estado.APROBADA, es_ejemplo=True)
+        self._completar(f"Demostración cargada: {len(ofertas)} ofertas del primer lote, {len(jovenes)} postulantes")
+
+    def _completar(self, inicio):
+        """Pasos que se ejecutan siempre (base nueva o existente). Ninguno borra datos reales."""
         self._claves()
         nuevas = self._lote2()
+        retiradas = self._depurar()
+        self._estado_revision()
+        self._actividad()
+        demo = Oferta.objects.filter(es_ejemplo=True, empresa__usuario__email__endswith="@" + DOMINIO)
+        puno = demo.filter(distrito__provincia__departamento_id="21")
         self.stdout.write(self.style.SUCCESS(
-            f"Demostración cargada: {len(ofertas)} + {nuevas} ofertas (lote 1: Juliaca 7, Arequipa 10, Cusco 8; "
-            f"lote 2: Puno 9, Arequipa 3, Cusco 5, Lima 12), "
-            f"{len(empresas)} empleadores y {len(jovenes)} postulantes de demostración."))
+            f"{inicio}; {nuevas} del segundo lote agregadas; {retiradas} retiradas. Total demo: {demo.count()} "
+            f"(región Puno {puno.count()}, de ellas Juliaca {puno.filter(distrito__provincia_id='2111').count()}); "
+            f"aprobadas por el moderador demo: {demo.filter(estado='publicada').count()}; "
+            f"postulaciones demo: {Postulacion.objects.filter(joven__documento__startswith='000000', joven__rol='joven').count()}."))
+
+    def _depurar(self):
+        """Quita las ofertas y empleadores de demostración retirados en la versión 12 (solo datos demo)."""
+        demo = Oferta.objects.filter(es_ejemplo=True, empresa__usuario__email__endswith="@" + DOMINIO)
+        n = 0
+        for clave, titulo in RETIRADAS:
+            n += demo.filter(empresa__usuario__username=usuario_de(clave), titulo=titulo).delete()[1].get("ofertas.Oferta", 0)
+        Usuario.objects.filter(username__in=[usuario_de(c) for c in EMPRESAS_RETIRADAS],
+                               email__endswith="@" + DOMINIO).delete()
+        # Ofertas que cambiaron de distrito (Ilave y Ayaviri)
+        from gestion.demo_lote2 import EMPRESAS_2, OFERTAS_2
+        for o in OFERTAS_2:
+            demo.filter(empresa__usuario__username=usuario_de(o[0]), titulo=o[2]).exclude(distrito_id=o[1]) \
+                .update(distrito_id=o[1])
+        for clave, datos in EMPRESAS_2.items():
+            Empresa.objects.filter(usuario__username=usuario_de(clave)).exclude(distrito_id=datos[4]) \
+                .update(distrito_id=datos[4])
+        return n
+
+    def _moderador_demo(self):
+        u, creado = Usuario.objects.get_or_create(username="moderador.demo", defaults=dict(
+            rol="moderador", email=f"moderador@{DOMINIO}", first_name="Moderador de demostración", is_active=False))
+        if creado:
+            u.set_unusable_password()
+            u.save()
+        return u
+
+    def _estado_revision(self):
+        """Solo 5 ofertas demo están aprobadas (por el «moderador de demostración»). Las demás quedan
+        Pendientes de revisión (POR CONFIRMAR) para que el moderador real las apruebe o rechace.
+        Lo que un moderador real ya revisó no se toca."""
+        mod = self._moderador_demo()
+        ahora = timezone.now()
+        demo = Oferta.objects.filter(es_ejemplo=True, empresa__usuario__email__endswith="@" + DOMINIO)
+        aprobar = set()
+        for clave, titulo in APROBADAS_DEMO:
+            aprobar.update(demo.filter(empresa__usuario__username=usuario_de(clave), titulo=titulo)
+                           .values_list("pk", flat=True))
+        for o in demo:
+            revisada_por_real = o.revisado_por_id and o.revisado_por_id != mod.pk
+            if o.pk in aprobar:
+                if o.estado != Oferta.Estado.PUBLICADA or o.revisado_por_id != mod.pk:
+                    if not revisada_por_real:
+                        o.estado, o.revisado_por, o.fecha_revision = Oferta.Estado.PUBLICADA, mod, ahora - timedelta(hours=2)
+                        o.enviada_en = o.enviada_en or o.creada
+                        o.ia_motivos = ("Revisión de demostración con reglas automáticas: sin observaciones.\n"
+                                        "Aprobada por el moderador de demostración (dato de prueba).")
+                        o.save()
+            elif not revisada_por_real and (o.estado != Oferta.Estado.REVISION or o.revisado_por_id):
+                o.estado, o.revisado_por, o.fecha_revision, o.motivo_rechazo = Oferta.Estado.REVISION, None, None, ""
+                o.ia_decision, o.ia_riesgo = "aprobar", 5
+                o.enviada_en = o.enviada_en or o.creada
+                o.ia_motivos = ("Revisión de demostración con reglas automáticas: sin observaciones.\n"
+                                "Pendiente de la aprobación del moderador.")
+                o.save()
+
+    def _actividad(self):
+        """Exactamente 5 postulaciones de demostración (de los 3 postulantes demo)."""
+        ahora, hoy = timezone.now(), timezone.localdate()
+        demo = Oferta.objects.filter(es_ejemplo=True, empresa__usuario__email__endswith="@" + DOMINIO)
+        jovenes = {u.documento: u for u in Usuario.objects.filter(documento__in=["00000001", "00000002", "00000003"],
+                                                                  rol="joven")}
+        if len(jovenes) < 3:
+            return
+        mariela = jovenes["00000003"]
+        doc_cv = mariela.documentos.filter(tipo="cv").first()
+        if doc_cv is None:
+            cv = pdf_de_texto(["CURRICULUM VITAE - DOCUMENTO DE DEMOSTRACION", "", "Mariela Ticona Apaza",
+                               "Bachiller en Contabilidad (2025)", "Asesora de atencion al cliente - 1 ano",
+                               "", "Este archivo es ficticio (TRABAJA + demo)."])
+            doc_cv = Documento.objects.create(propietario=mariela, tipo="cv", nombre_archivo="CV_Mariela_demo.pdf",
+                                              contenido=cv, tamano=len(cv), paginas=1, huella=f"{zlib.crc32(cv):08x}")
+        extras = {"entrevista": dict(entrevista_fecha=hoy + timedelta(days=2), entrevista_hora="10:00",
+                                     entrevista_modalidad="presencial",
+                                     entrevista_lugar="Tienda principal, Juliaca (dirección de demostración)",
+                                     respuesta_mensaje="Trae tu DNI.", respondida_en=ahora),
+                  "seleccionada": dict(respuesta_mensaje="Te esperamos el martes a las 4:30 p. m.", respondida_en=ahora)}
+        conservar = []
+        for dni, (clave, titulo), estado in POSTULACIONES_DEMO:
+            oferta = demo.filter(empresa__usuario__username=usuario_de(clave), titulo=titulo).first()
+            if oferta is None:
+                continue
+            joven = jovenes[dni]
+            p = Postulacion.objects.filter(oferta=oferta, joven=joven).first()
+            if p is None:
+                perfil = joven.perfil
+                p = Postulacion.objects.create(
+                    oferta=oferta, joven=joven, estado=estado, correo=joven.email, celular="",
+                    disponibilidad=perfil.disponibilidad, experiencia=perfil.experiencia,
+                    cv=doc_cv if dni == "00000003" else None, **extras.get(estado, {}))
+                p.historial.create(estado=Postulacion.Estado.ENVIADA, cambiado_por=joven, nota="Postulación de demostración")
+                if estado != "enviada":
+                    p.historial.create(estado=estado, cambiado_por=oferta.empresa.usuario, nota="Respuesta de demostración")
+            conservar.append(p.pk)
+            VistaOferta.objects.get_or_create(oferta=oferta, usuario=joven)
+        # Solo se limpian postulaciones de las cuentas demo; las de usuarios reales no se tocan.
+        Postulacion.objects.filter(joven__in=jovenes.values(), oferta__es_ejemplo=True).exclude(pk__in=conservar).delete()
 
     def _lote2(self):
         """Agrega las 29 ofertas del segundo lote que falten (no borra ni duplica nada)."""
@@ -327,7 +439,7 @@ class Command(BaseCommand):
                 u.save()
             empresa = Empresa.objects.filter(usuario=u).first() or Empresa.objects.create(
                 usuario=u, tipo_persona=tipo, nombre=nombre, razon_social=razon, ruc="", rubro=rubro,
-                contacto_nombre=razon.replace(" (DEMO)", "").title() if tipo == "natural" else "Área de Recursos Humanos",
+                contacto_nombre=(razon.replace(" (DEMO)", "").title() or nombre) if tipo == "natural" else "Área de Recursos Humanos",
                 distrito_id=distrito, verificada=verificada, verificacion_automatica=verificada,
                 fecha_verificacion=ahora if verificada else None, estado_sunat="DEMOSTRACIÓN")
             empresas[clave] = empresa
@@ -343,7 +455,8 @@ class Command(BaseCommand):
                 nivel=nivel, requiere_cv=bool(docs[0]), requiere_titulo=bool(docs[1]),
                 requiere_certificados=bool(docs[2]), requiere_experiencia=bool(docs[3]),
                 nivel_estudios=estudios, experiencia_minima=experiencia, descripcion=desc, requisitos=req,
-                correo_contacto=f"{emp}@{DOMINIO}", fecha_vencimiento=hoy + timedelta(days=20 + i % 10),
+                correo_contacto="" if emp == "miluzca" else f"{emp}@{DOMINIO}",
+                fecha_vencimiento=hoy + timedelta(days=20 + i % 10),
                 estado=Oferta.Estado.PUBLICADA, es_ejemplo=True, fuente="plataforma",
                 creado_por=empresas[emp].usuario, fecha_revision=ahora, ia_decision="aprobar", ia_riesgo=5,
                 ia_revisada_en=ahora,

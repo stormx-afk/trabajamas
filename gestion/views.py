@@ -18,10 +18,45 @@ from ofertas.models import Oferta, Postulacion, Reporte
 from .models import Encuesta, Notificacion, RegistroAuditoria, notificar, registrar
 
 
+DOMINIO_DEMO = "@demo.trabajamas"
+
+
+def estadisticas_moderador():
+    """Indicadores del panel del moderador. Todo se cuenta en la base de datos en el momento;
+    los registros de demostración se cuentan aparte para que no se presenten como actividad real."""
+    hoy = timezone.localdate()
+    o = Oferta.objects.all()
+    aprobadas = o.filter(estado=Oferta.Estado.PUBLICADA, revisado_por__isnull=False)
+    rechazadas = o.filter(estado=Oferta.Estado.RECHAZADA)
+    posts = Postulacion.objects.exclude(estado="retirada")
+    demo_aprob = aprobadas.filter(revisado_por__email__endswith=DOMINIO_DEMO).count()
+    # Postulantes de demostración: DNI ficticios que empiezan con 000000
+    demo_posts = posts.filter(joven__documento__startswith="000000").count()
+    return {
+        "pendientes": o.filter(estado=Oferta.Estado.REVISION).count(),
+        "pendientes_ocultas": o.filter(estado=Oferta.Estado.REVISION).exclude(ia_decision="aprobar").count(),
+        "aprobadas": aprobadas.count(), "aprobadas_demo": demo_aprob,
+        "rechazadas": rechazadas.count(),
+        "postulaciones": posts.count(), "postulaciones_demo": demo_posts,
+        "activas": o.filter(estado=Oferta.Estado.PUBLICADA, fecha_vencimiento__gte=hoy).count(),
+        "revisadas_hoy": o.filter(fecha_revision__date=hoy, revisado_por__isnull=False)
+                          .exclude(revisado_por__email__endswith=DOMINIO_DEMO).count(),
+    }
+
+
 @solo("moderador")
 def panel(request):
+    pendientes = (Oferta.objects.filter(estado=Oferta.Estado.REVISION)
+                  .select_related("empresa", "distrito__provincia__departamento").order_by("enviada_en", "creada"))
+    est = estadisticas_moderador()
+    tope = max(est["aprobadas"], est["rechazadas"], est["pendientes"], 1)
     return render(request, "gestion/panel.html", {
-        "pendientes": Oferta.objects.filter(estado=Oferta.Estado.REVISION).select_related("empresa"),
+        "pendientes": pendientes, "est": est,
+        "pct_aprobadas": round(est["aprobadas"] * 100 / tope),
+        "pct_rechazadas": round(est["rechazadas"] * 100 / tope),
+        "pct_pendientes": round(est["pendientes"] * 100 / tope),
+        "ultimas_revisadas": Oferta.objects.filter(revisado_por__isnull=False)
+                             .select_related("revisado_por", "empresa").order_by("-fecha_revision")[:8],
         "empresas": Empresa.objects.filter(verificada=False).select_related("usuario"),
         "reportes": Reporte.objects.filter(atendido=False).select_related("oferta"),
     })
@@ -35,24 +70,49 @@ def revisar_oferta(request, pk):
     oferta.revisado_por, oferta.fecha_revision = request.user, timezone.now()
     if accion == "aprobar":
         oferta.estado, oferta.motivo_rechazo = Oferta.Estado.PUBLICADA, ""
-        messages.success(request, f"Oferta «{oferta.titulo}» publicada.")
+        messages.success(request, f"Oferta «{oferta.titulo}» aprobada: ahora figura como CONFIRMADO y se puede postular.")
     elif accion == "rechazar":
         oferta.estado = Oferta.Estado.RECHAZADA
-        oferta.motivo_rechazo = request.POST.get("motivo", "")[:200] or "No cumple las reglas de publicación."
-        messages.warning(request, f"Oferta «{oferta.titulo}» rechazada.")
+        oferta.motivo_rechazo = request.POST.get("motivo", "").strip()[:200] or "No cumple las reglas de publicación."
+        messages.warning(request, f"Oferta «{oferta.titulo}» rechazada: ya no se muestra a los postulantes.")
     else:
         return redirect("gestion:panel")
     oferta.save()
     registrar(request.user, "Aprobó oferta" if accion == "aprobar" else "Rechazó oferta", oferta, oferta.motivo_rechazo)
     if oferta.empresa:
         if accion == "aprobar":
-            notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» fue aprobada y ya está publicada.",
-                      oferta.get_absolute_url(), asunto="Tu oferta fue publicada")
+            notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» fue aprobada por el moderador: "
+                      "ahora figura como CONFIRMADO y recibe postulaciones.",
+                      oferta.get_absolute_url(), asunto="Tu oferta fue aprobada")
         else:
             notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» no fue aprobada: {oferta.motivo_rechazo} "
                       "Puedes corregirla y enviarla otra vez.", reverse("ofertas:panel_empleador"),
                       asunto="Tu oferta necesita cambios")
-    return redirect(request.POST.get("volver") or "gestion:panel")
+    from django.utils.http import url_has_allowed_host_and_scheme
+    volver = request.POST.get("volver", "")
+    if volver and url_has_allowed_host_and_scheme(volver, {request.get_host()}):
+        return redirect(volver)
+    return redirect("gestion:panel")
+
+
+@require_POST
+@solo("moderador")
+def aprobar_varias(request):
+    """Aprueba de una vez las ofertas pendientes marcadas (solo las que no tienen observaciones automáticas)."""
+    ids = [int(x) for x in request.POST.getlist("ofertas") if x.isdigit()]
+    ofertas = Oferta.objects.filter(pk__in=ids, estado=Oferta.Estado.REVISION, ia_decision="aprobar")
+    n = 0
+    for oferta in ofertas:
+        oferta.estado, oferta.motivo_rechazo = Oferta.Estado.PUBLICADA, ""
+        oferta.revisado_por, oferta.fecha_revision = request.user, timezone.now()
+        oferta.save(update_fields=["estado", "motivo_rechazo", "revisado_por", "fecha_revision", "actualizada"])
+        registrar(request.user, "Aprobó oferta", oferta, "Aprobación en grupo")
+        if oferta.empresa:
+            notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» fue aprobada por el moderador: "
+                      "ahora figura como CONFIRMADO.", oferta.get_absolute_url(), asunto="Tu oferta fue aprobada")
+        n += 1
+    messages.success(request, f"{n} oferta(s) aprobada(s): ahora figuran como CONFIRMADO.")
+    return redirect("gestion:panel")
 
 
 @require_POST
@@ -97,7 +157,31 @@ def clave_temporal(request, pk):
     registrar(request.user, "Generó contraseña temporal", usuario)
     messages.warning(request, f"Contraseña temporal para {usuario.empresa if hasattr(usuario, 'empresa') else usuario}: "
                               f"{clave} — Dísela por teléfono. Al ingresar, el sistema le pedirá crear una nueva. No se volverá a mostrar.")
-    return redirect(request.POST.get("volver") or "gestion:panel")
+    from django.utils.http import url_has_allowed_host_and_scheme
+    volver = request.POST.get("volver", "")
+    if volver and url_has_allowed_host_and_scheme(volver, {request.get_host()}):
+        return redirect(volver)
+    return redirect("gestion:panel")
+
+
+@require_POST
+@solo("moderador")
+def aprobar_varias(request):
+    """Aprueba de una vez las ofertas pendientes marcadas (solo las que no tienen observaciones automáticas)."""
+    ids = [int(x) for x in request.POST.getlist("ofertas") if x.isdigit()]
+    ofertas = Oferta.objects.filter(pk__in=ids, estado=Oferta.Estado.REVISION, ia_decision="aprobar")
+    n = 0
+    for oferta in ofertas:
+        oferta.estado, oferta.motivo_rechazo = Oferta.Estado.PUBLICADA, ""
+        oferta.revisado_por, oferta.fecha_revision = request.user, timezone.now()
+        oferta.save(update_fields=["estado", "motivo_rechazo", "revisado_por", "fecha_revision", "actualizada"])
+        registrar(request.user, "Aprobó oferta", oferta, "Aprobación en grupo")
+        if oferta.empresa:
+            notificar(oferta.empresa.usuario, f"Tu oferta «{oferta.titulo}» fue aprobada por el moderador: "
+                      "ahora figura como CONFIRMADO.", oferta.get_absolute_url(), asunto="Tu oferta fue aprobada")
+        n += 1
+    messages.success(request, f"{n} oferta(s) aprobada(s): ahora figuran como CONFIRMADO.")
+    return redirect("gestion:panel")
 
 
 @require_POST

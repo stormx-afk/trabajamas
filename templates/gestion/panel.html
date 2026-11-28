@@ -1,34 +1,86 @@
 {% extends "base.html" %}
 {% block titulo %}Moderación · Trabaja+{% endblock %}
 {% block contenido %}
-<h1>Moderación</h1>
+<section class="bienvenida empleador">
+  <div>
+    <p class="saludo">Panel del moderador</p>
+    <h1>Revisión de publicaciones</h1>
+    <p class="fuente-dato" style="margin:0">Ninguna oferta figura como CONFIRMADO sin tu aprobación. Los números salen de la base de datos en este momento.</p>
+  </div>
+</section>
 {% include "gestion/_submenu.html" %}
 
-<h2>Ofertas por revisar ({{ pendientes|length }})</h2>
+<ul class="kpis">
+  <li class="{% if est.pendientes %}alerta{% endif %}">{% include "iconos/campana.html" %}<b>{{ est.pendientes }}</b><span>pendientes de revisión</span></li>
+  <li>{% include "iconos/check.html" %}<b>{{ est.aprobadas }}</b><span>revisadas y aprobadas{% if est.aprobadas_demo %} · {{ est.aprobadas_demo }} de demostración{% endif %}</span></li>
+  <li>{% include "iconos/tabla.html" %}<b>{{ est.rechazadas }}</b><span>rechazadas</span></li>
+  <li>{% include "iconos/personas.html" %}<b>{{ est.postulaciones }}</b><span>postulaciones recibidas{% if est.postulaciones_demo %} · {{ est.postulaciones_demo }} de demostración{% endif %}</span></li>
+  <li>{% include "iconos/maleta.html" %}<b>{{ est.activas }}</b><span>ofertas activas (CONFIRMADO)</span></li>
+</ul>
+{% if est.aprobadas_demo or est.postulaciones_demo %}<p class="fuente-dato"><span class="demo-tag">Demostración</span> Los registros de demostración (cuentas @demo.trabajamas) se cuentan aparte para no presentarlos como actividad real.</p>{% endif %}
+
+<div class="graficos">
+  <section class="tarjeta">
+    <h2 class="titulo-grafico">Resultado de las revisiones</h2>
+    <div class="barra-fila"><span class="barra-nombre">Aprobadas</span><div class="barra-pista"><span class="gbarra" style="width:{{ pct_aprobadas }}%;background:#1f7a4d"></span></div><span class="barra-num">{{ est.aprobadas }}</span></div>
+    <div class="barra-fila"><span class="barra-nombre">Rechazadas</span><div class="barra-pista"><span class="gbarra" style="width:{{ pct_rechazadas }}%;background:var(--acento)"></span></div><span class="barra-num">{{ est.rechazadas }}</span></div>
+    <div class="barra-fila"><span class="barra-nombre">Pendientes</span><div class="barra-pista"><span class="gbarra" style="width:{{ pct_pendientes }}%;background:#c79a2b"></span></div><span class="barra-num">{{ est.pendientes }}</span></div>
+    {% if est.pendientes_ocultas %}<p class="fuente-dato">{{ est.pendientes_ocultas }} pendiente(s) con observaciones automáticas: no se muestran a los postulantes hasta que las revises.</p>{% endif %}
+  </section>
+  <section class="tarjeta">
+    <h2 class="titulo-grafico">Últimas revisiones</h2>
+    <ul class="lista-simple">
+      {% for o in ultimas_revisadas %}
+        <li><span><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a><br><small class="fuente-dato">{{ o.fecha_revision|date:"d/m/Y H:i" }} · {{ o.revisado_por.first_name|default:o.revisado_por.username }}{% if o.revisada_por_demo %} <span class="demo-tag">Demo</span>{% endif %}</small></span>
+          <span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span></li>
+      {% empty %}<li class="fuente-dato">Aún no hay revisiones.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+<h2 class="titulo-bloque">Publicaciones pendientes de revisión ({{ pendientes|length }})</h2>
+{% if pendientes %}
+<form method="post" action="{% url 'gestion:aprobar_varias' %}" id="form-varias" data-confirmar="¿Aprobar las ofertas marcadas? Pasarán a CONFIRMADO.">{% csrf_token %}</form>
+<p class="acciones"><label class="casilla"><input type="checkbox" data-marcar-todas> Marcar todas las que no tienen observaciones</label>
+  <button class="boton verde chico" type="submit" form="form-varias">Aprobar marcadas</button></p>
+{% endif %}
 {% for o in pendientes %}
-  <div class="tarjeta">
-    <div class="acciones" style="justify-content:space-between">
-      <div>
-        <h3 style="margin:0"><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a></h3>
-        <div style="color:var(--suave);font-size:.9rem">{{ o.empleador }} · {{ o.lugar }} · {{ o.get_tipo_contrato_display }} · {{ o.sueldo|default:"sin sueldo indicado" }}</div>
-      </div>
-      {% if o.verificada %}<span class="etiqueta verificada">✓ Empresa verificada</span>{% else %}<span class="etiqueta externa">Empresa sin verificar</span>{% endif %}
+  <article class="tarjeta revision-oferta">
+    <div class="acciones" style="justify-content:space-between;align-items:flex-start">
+      <label class="casilla" style="flex:1">
+        {% if o.ia_decision == "aprobar" %}<input type="checkbox" name="ofertas" value="{{ o.pk }}" form="form-varias" data-aprobable>{% endif %}
+        <span><b style="font-size:1.05rem"><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a></b>
+          <span class="fuente-dato" style="display:block">{{ o.empleador }} · enviada el {{ o.enviada_en|default:o.creada|date:"d/m/Y H:i" }}{% if o.es_ejemplo %} · <span class="demo-tag">Demostración</span>{% endif %}</span></span>
+      </label>
+      {% if o.ia_decision == "aprobar" %}<span class="sello por-confirmar">Visible como POR CONFIRMAR</span>{% else %}<span class="sello" style="background:#fbe9ec;color:var(--acento)">Oculta: con observaciones</span>{% endif %}
     </div>
-    <p style="margin:8px 0">{{ o.descripcion|truncatewords:40 }}</p>
-    {% if o.ia_decision %}<div class="nota-ia">Revisión automática: <b>{{ o.ia_decision }}</b>{% if o.ia_riesgo is not None %} · riesgo {{ o.ia_riesgo }}/100{% endif %}
+    <p class="fuente-dato" style="margin:6px 0">{{ o.lugar }} · {{ o.sueldo_texto }} · {{ o.horario|default:o.get_jornada_display }}</p>
+    <details class="datos-revision">
+      <summary>Ver todos los datos de la oferta</summary>
+      <dl class="datos-oficiales compacto">
+      <div><dt>Empresa</dt><dd>{{ o.empleador }}{% if o.empresa %} · {{ o.empresa.get_tipo_persona_display }}{% endif %}</dd></div>
+      <div><dt>Ubicación</dt><dd>{{ o.lugar }}</dd></div>
+      <div><dt>Sueldo</dt><dd>{{ o.sueldo_texto }}</dd></div>
+      <div><dt>Horario</dt><dd>{{ o.horario|default:o.get_jornada_display }}</dd></div>
+      <div><dt>Descripción</dt><dd>{{ o.descripcion|linebreaksbr }}</dd></div>
+      <div><dt>Requisitos</dt><dd>{{ o.requisitos|default:"—"|linebreaksbr }}{% if o.experiencia_minima %}<br>Experiencia: {{ o.experiencia_minima }}{% endif %}</dd></div>
+      <div><dt>Documentos</dt><dd>{{ o.documentos_pedidos|join:", " }}</dd></div>
+    </dl>
+      {% if o.ia_decision %}<div class="nota-ia{% if o.ia_decision != 'aprobar' %} rechazo{% endif %}">Revisión automática: <b>{% if o.ia_decision == "aprobar" %}sin observaciones{% else %}con observaciones{% endif %}</b>{% if o.ia_riesgo is not None %} · riesgo {{ o.ia_riesgo }}/100{% endif %}
       {% if o.lista_ia_motivos %}<ul>{% for m in o.lista_ia_motivos %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+    </details>
     <div class="acciones">
       <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}">{% csrf_token %}
-        <input type="hidden" name="accion" value="aprobar"><button class="boton verde chico" type="submit">Aprobar y publicar</button></form>
+        <input type="hidden" name="accion" value="aprobar"><button class="boton verde chico" type="submit">Aprobar (CONFIRMADO)</button></form>
       <a class="boton secundario chico" href="{% url 'gestion:editar_oferta' o.pk %}">Corregir</a>
       <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}" class="acciones">{% csrf_token %}
         <input type="hidden" name="accion" value="rechazar">
-        <input type="text" name="motivo" placeholder="Motivo del rechazo" style="width:220px;padding:6px">
+        <input type="text" name="motivo" placeholder="Motivo del rechazo" required style="width:220px;padding:6px">
         <button class="boton peligro chico" type="submit">Rechazar</button></form>
     </div>
-  </div>
+  </article>
 {% empty %}
-  <p class="vacio">No hay ofertas pendientes.</p>
+  <p class="vacio">No hay publicaciones pendientes.</p>
 {% endfor %}
 
 <h2>Empresas por verificar ({{ empresas|length }})</h2>

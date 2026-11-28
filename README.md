@@ -134,6 +134,23 @@ Controles adicionales:
 *Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
 porque el plan gratis de Render bloquea los puertos de correo SMTP.
 
+## 2.5. Versión 12: aprobación del moderador, estadísticas, Puno reorganizado y portada elegante
+
+**Aprobación obligatoria del moderador.** Toda oferta nueva o editada queda «Pendiente de revisión» (se guardan fecha
+de envío, moderador, fecha de aprobación o rechazo y motivo). La revisión automática (IA o reglas de demostración)
+nunca confirma: solo decide si mientras tanto se muestra como POR CONFIRMAR (sin observaciones) o se oculta
+(con observaciones). Solo el moderador aprueba (CONFIRMADO, se puede postular) o rechaza (no se muestra).
+El panel del moderador permite aprobar una por una o varias a la vez, y rechazar con motivo.
+
+**Estadísticas del moderador** (desde la base de datos): pendientes, aprobadas, rechazadas, postulaciones recibidas y
+ofertas activas. Los datos iniciales de demostración son 5 aprobaciones (hechas por la cuenta inactiva
+«moderador.demo») y 5 postulaciones (postulantes con DNI 000000xx); se muestran como «de demostración».
+
+**Demostración:** región Puno con 6 empleos (2 en Juliaca, 2 en Puno, 1 en Ilave, 1 en Ayaviri), incluida la oferta
+de Mesera de Miluzca Soncco Aquino (sin DNI, RUC, dirección, teléfono ni correo: datos pendientes de completar).
+
+**Portada:** tipografías Playfair Display (títulos) e Inter (textos), servidas desde `static/fuentes` (licencia SIL OFL).
+
 ## 2.6. Versión 11: CONFIRMADO / POR CONFIRMAR, 29 ofertas nuevas y datos protegidos
 
 **CONFIRMADO / POR CONFIRMAR.** Son dos revisiones distintas: (1) la revisión del contenido de la publicación
@@ -330,7 +347,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 122 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 113 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 
