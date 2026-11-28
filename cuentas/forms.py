@@ -119,6 +119,15 @@ class EmpresaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if usuario is not None:
             self.fields["email"].initial = usuario.email
+        if self.instance.pk and self.instance.validada_en:
+            # Datos oficiales (SUNAT/RENIEC): se muestran, pero no se pueden cambiar a mano.
+            self.fields["ruc"].disabled = True
+            self.fields["ruc"].help_text = "Validado con SUNAT." if self.instance.ruc else ""
+            if self.instance.tipo_persona == "natural":
+                self.fields["contacto_nombre"].disabled = True
+                self.fields["contacto_nombre"].help_text = "Titular validado con RENIEC."
+            if not self.instance.ruc:
+                del self.fields["ruc"]
         from ofertas.forms import configurar_ubigeo
         configurar_ubigeo(self, self.instance.distrito if self.instance.pk and self.instance.distrito_id else None,
                           requerido=False)
@@ -140,7 +149,8 @@ class IngresoDNIForm(forms.Form):
 
     dni = forms.CharField(label="Número de DNI", max_length=8, validators=[validar_dni],
                           widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "8 dígitos",
-                                                        "autocomplete": "off", "autofocus": True}))
+                                                        "autocomplete": "off", "autofocus": True, "maxlength": 8,
+                                                        "data-identificar": "postulante"}))
 
 
 class ConfirmarDNIForm(forms.Form):
@@ -184,28 +194,34 @@ class IngresarEmpleadorForm(AuthenticationForm):
 
 
 class EmpleadorDocumentoForm(forms.Form):
-    """Paso 1 del registro de empleador: tipo y número de documento."""
+    """Paso 1 del registro de empleador: solo el número. Por la cantidad de dígitos se sabe si es RUC o DNI."""
 
-    tipo_persona = forms.ChoiceField(label="Soy", choices=Empresa.TipoPersona.choices, widget=forms.RadioSelect,
-                                     initial="empresa")
     documento = forms.CharField(label="RUC o DNI", max_length=11,
-                                help_text="Empresa: RUC de 11 dígitos. Persona natural: DNI de 8 dígitos.",
-                                widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off"}))
+                                help_text="Empresa o negocio con RUC: 11 dígitos. Persona natural sin RUC: DNI de 8 dígitos.",
+                                widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "off",
+                                                              "autofocus": True, "maxlength": 11,
+                                                              "data-identificar": "empleador"}))
 
     def clean(self):
         d = super().clean()
-        doc = (d.get("documento") or "").strip()
-        tipo = d.get("tipo_persona")
-        if doc and tipo:
-            try:
-                (validar_ruc if tipo == "empresa" else validar_dni)(doc)
-            except forms.ValidationError:
-                self.add_error("documento", "El RUC debe tener 11 dígitos y empezar con 10 o 20." if tipo == "empresa"
-                               else "El DNI debe tener 8 dígitos.")
+        doc = (d.get("documento") or "").strip().replace(" ", "")
+        if not doc:
+            return d
+        try:
+            if len(doc) == 11:
+                validar_ruc(doc)
+                d["tipo_persona"] = "empresa"
+            elif len(doc) == 8:
+                validar_dni(doc)
+                d["tipo_persona"] = "natural"
             else:
-                if Usuario.objects.filter(documento=doc, rol="empleador").exists():
-                    self.add_error("documento", "Ya existe una cuenta de empleador con este documento. Ingresa con tu contraseña.")
-                d["documento"] = doc
+                raise forms.ValidationError("x")
+        except forms.ValidationError:
+            self.add_error("documento", "Escribe un RUC de 11 dígitos (empieza con 10 o 20) o un DNI de 8 dígitos.")
+            return d
+        if Usuario.objects.filter(documento=doc, rol="empleador").exists():
+            self.add_error("documento", "Ya existe una cuenta de empleador con este documento. Ingresa con tu contraseña.")
+        d["documento"] = doc
         return d
 
 
@@ -227,6 +243,10 @@ class EmpleadorCuentaForm(forms.Form):
         super().__init__(*args, **kwargs)
         if persona_natural:  # el contacto es el mismo titular del DNI
             del self.fields["contacto_nombre"]
+            self.fields["nombre"].label = "Nombre comercial de tu negocio o emprendimiento"
+            self.fields["nombre"].help_text = ("Opcional. Ej.: «Juguería Doña Rosa». Los postulantes verán este nombre "
+                                               "junto a tus nombres validados con RENIEC.")
+        self.order_fields(["nombre"] + [c for c in self.fields if c != "nombre"])
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()

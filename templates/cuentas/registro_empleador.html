@@ -9,37 +9,13 @@
       <div><h1>Crear cuenta de empleador</h1><p>Validamos tu RUC con SUNAT o tu DNI con RENIEC</p></div>
     </div>
 
-    {% if datos %}
-      <h2 style="font-size:1.05rem">Revisa los datos encontrados</h2>
-      <dl class="datos-oficiales">
-        <div><dt>{% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %}</dt><dd>{{ datos.documento }}</dd></div>
-        <div><dt>{% if datos.tipo == "empresa" %}Razón social{% else %}Nombres y apellidos{% endif %}</dt><dd>{{ datos.nombre }}</dd></div>
-        {% if datos.tipo == "empresa" %}
-          <div><dt>Estado / condición</dt><dd>{{ datos.estado }} / {{ datos.condicion }}</dd></div>
-          {% if datos.direccion %}<div><dt>Dirección fiscal</dt><dd>{{ datos.direccion }}</dd></div>{% endif %}
-          {% if datos.lugar %}<div><dt>Ubicación</dt><dd>{{ datos.lugar }}</dd></div>{% endif %}
-        {% endif %}
-      </dl>
-      <p class="fuente-dato">Fuente: {% if datos.tipo == "empresa" %}SUNAT{% else %}RENIEC{% endif %}. Estos datos no se pueden editar.</p>
-      {% if datos.tipo == "empresa" and datos.condicion|upper != "HABIDO" %}
-        <div class="aviso">Tu RUC figura como «{{ datos.condicion }}». Puedes registrarte, pero un moderador revisará tu cuenta antes de verificarla.</div>
-      {% endif %}
-      <div class="acciones">
-        <a class="boton" style="background:var(--azul)" href="{% url 'cuentas:registro_empleador_cuenta' %}">Son correctos, continuar</a>
-        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="otro">
-          <button class="boton secundario" type="submit">Usar otro documento</button></form>
-      </div>
-    {% else %}
-      <form method="post" novalidate>{% csrf_token %}
-        {% if form.non_field_errors %}<div class="errores-generales" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
-        <div class="campo"><label>{{ form.tipo_persona.label }}</label>{{ form.tipo_persona }}</div>
-        <div class="campo"><label for="{{ form.documento.id_for_label }}">{{ form.documento.label }}</label>{{ form.documento }}
-          <div class="ayuda">{{ form.documento.help_text }}</div>
-          {% for e in form.documento.errors %}<div class="error-campo">{{ e }}</div>{% endfor %}</div>
-        <button class="boton ancho" style="background:var(--azul)" type="submit">Consultar datos</button>
-      </form>
-      <p class="fuente-dato">Solo pedimos tu documento. Los nombres o la razón social se completan desde RENIEC o SUNAT.</p>
-    {% endif %}
+    <form method="post" action="{% url 'cuentas:registro_empleador' %}" novalidate class="form-identificar" data-destino="#resultado-empleador">{% csrf_token %}
+      <div class="campo"><label for="{{ form.documento.id_for_label }}">{{ form.documento.label }}</label>{{ form.documento }}
+        <div class="ayuda">{{ form.documento.help_text }}</div></div>
+      <button class="boton secundario ancho boton-consultar" type="submit"{% if datos %} hidden{% endif %}>Consultar datos</button>
+    </form>
+    <div id="resultado-empleador" aria-live="polite">{% include "cuentas/_empleador_identificado.html" %}</div>
+    <p class="fuente-dato">Solo pedimos tu documento. La razón social o tus nombres se completan desde SUNAT o RENIEC.</p>
   </div>
   <p style="text-align:center;font-size:.9rem">¿Ya tienes cuenta? <a href="{% url 'cuentas:ingresar_empleador' %}">Ingresa aquí</a></p>
 </div>

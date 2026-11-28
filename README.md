@@ -132,6 +132,27 @@ Controles adicionales:
 *Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
 porque el plan gratis de Render bloquea los puertos de correo SMTP.
 
+## 2.8. Versión 8: identificación automática con DNI o RUC
+
+**Postulante.** Escribe su DNI y, al completar los 8 dígitos, el sistema consulta RENIEC (por Decolecta) y muestra
+sus nombres y apellidos con el botón «Ingresar». No hay usuario, contraseña ni registro; la primera vez solo marca la
+aceptación de los términos (Ley 29733). Si el DNI ya tiene cuenta, los nombres salen de la base y no se gasta una
+consulta. El DNI con el que entra es el que se consultó (queda en la sesión); no se puede cambiar a mano.
+
+**Empleador (registro).** Escribe su RUC (11 dígitos) o DNI (8 dígitos); el sistema detecta cuál es por la cantidad
+de dígitos. Con RUC muestra la razón social, estado y condición de SUNAT; con DNI muestra los nombres de RENIEC y en el
+siguiente paso le pide el nombre comercial de su negocio (opcional). Después crea su contraseña como antes.
+Si el documento ya tiene cuenta, no se consulta ni se duplica: se le manda al ingreso.
+
+**Empleador (ingreso).** Al escribir el RUC o DNI aparece «Cuenta de: (nombre del negocio)». La contraseña se sigue
+pidiendo igual.
+
+**Reglas.** Los nombres oficiales no se pueden editar (ni en el perfil del postulante ni en los datos de la empresa:
+RUC y titular quedan bloqueados). Solo se muestran nombres, razón social y estado del RUC; no se muestran fecha de
+nacimiento, dirección ni otros datos. Si RENIEC/SUNAT no responde, aparece el mensaje y el botón «Reintentar»; nunca se
+inventan nombres. Todas las consultas cuentan para el límite por hora (`IDENTIDAD_MAX_CONSULTAS_POR_HORA`) y quedan
+en la auditoría.
+
 ## 2.9. Versión 7: requisitos según el puesto, documentos PDF y respuesta por correo
 
 **Contraseña inicial.** La contraseña inicial del moderador se escribe solo en Render, en la variable
@@ -263,7 +284,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 97 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 107 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 

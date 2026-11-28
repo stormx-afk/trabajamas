@@ -428,3 +428,16 @@ div#id_nivel > div label:has(input:checked) { border-color: var(--azul); backgro
 .respuesta-empleador.seleccionada { background: #e5f4ec; } .respuesta-empleador.no_seleccionada { background: #f3f3f3; }
 .respuesta-empleador.entrevista { background: #fff4dd; }
 .respuesta-empleador small { display: block; color: var(--suave); margin-top: 4px; }
+
+.identificado { margin-top: 14px; border: 2px solid #1f8a4c; border-radius: 12px; padding: 14px; background: #f3fbf6; }
+.identificado.azul { border-color: var(--azul); background: #f3f6fc; }
+.identificado-titulo { font-weight: 700; color: #1f8a4c; margin-bottom: 8px; }
+.identificado.azul .identificado-titulo { color: var(--azul); }
+.identificado .datos-oficiales dd { font-weight: 700; font-size: 1.05rem; }
+.identificado form { margin-top: 10px; }
+.identificado .casilla { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; margin: 6px 0 10px; }
+.no-soy-yo { display: block; text-align: center; margin-top: 10px; font-size: .9rem; }
+.consultando { margin-top: 12px; padding: 12px; border-radius: 10px; background: #f4f6f9; color: var(--suave); }
+.cuenta-identificada { font-size: .88rem; margin-top: 6px; color: var(--suave); }
+.cuenta-identificada.ok { color: #1f8a4c; }
+[hidden] { display: none !important; }

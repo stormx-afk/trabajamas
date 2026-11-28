@@ -43,41 +43,79 @@ def _ubigeo_a_distrito(codigo):
     return Distrito.objects.filter(pk=codigo).first() if codigo and len(codigo) == 6 else None
 
 
+def _es_consulta_js(request):
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+def _error_de_consulta(e):
+    """Mensaje para el usuario y si tiene sentido reintentar. Nunca se inventan datos."""
+    if isinstance(e, identidad.NoEncontrado):
+        return e.mensaje, False
+    if isinstance(e, identidad.ServicioNoConfigurado):
+        return e.mensaje, False
+    return getattr(e, "mensaje", "") or "No se pudo consultar el documento.", True
+
+
 def registro_empleador(request):
-    """Paso 1: tipo y número de documento -> consulta a SUNAT (RUC) o RENIEC (DNI) -> revisión de datos."""
+    """Paso 1: el empleador escribe su RUC (11 dígitos) o DNI (8 dígitos). Se consulta SUNAT o RENIEC
+    y se muestra la razón social o los nombres, que no se pueden editar."""
     if request.user.is_authenticated:
         return redirect("portada")
-    datos = request.session.get("empleador_validado")
     if request.method == "POST" and request.POST.get("accion") == "otro":
         request.session.pop("empleador_validado", None)
         return redirect("cuentas:registro_empleador")
+    datos = request.session.get("empleador_validado") if request.method == "GET" else None
+    error, reintentar = None, False
     form = EmpleadorDocumentoForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        tipo, doc = form.cleaned_data["tipo_persona"], form.cleaned_data["documento"]
-        if identidad.limite_superado(request):
-            form.add_error(None, "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo.")
-        else:
-            try:
-                if tipo == "empresa":
-                    c = identidad.consultar_ruc(doc)
-                    if not c.activo:
-                        raise identidad.NoEncontrado()
-                    datos = {"tipo": tipo, "documento": doc, "nombre": c.razon_social, "estado": c.estado,
-                             "condicion": c.condicion, "direccion": c.direccion, "ubigeo": c.ubigeo,
-                             "lugar": " – ".join(x for x in [c.distrito, c.provincia, c.departamento] if x)}
-                else:
-                    p = identidad.consultar_dni(doc)
-                    datos = {"tipo": tipo, "documento": doc, "nombre": p.nombre_completo, "nombres": p.nombres,
-                             "apellidos": p.apellidos}
-                request.session["empleador_validado"] = datos
-                registrar(None, "Consultó documento de empleador", f"{'RUC' if tipo == 'empresa' else 'DNI'} {doc}")
-                return redirect("cuentas:registro_empleador")
-            except identidad.NoEncontrado:
-                form.add_error("documento", "No encontramos ese RUC activo en SUNAT." if tipo == "empresa"
-                               else "Ese DNI no es válido según RENIEC.")
-            except identidad.ErrorConsulta as e:
-                form.add_error(None, e.mensaje)
-    return render(request, "cuentas/registro_empleador.html", {"form": form, "datos": datos})
+    if request.method == "POST":
+        request.session.pop("empleador_validado", None)
+        if form.is_valid():
+            tipo, doc = form.cleaned_data["tipo_persona"], form.cleaned_data["documento"]
+            if identidad.limite_superado(request):
+                error = "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo."
+            else:
+                try:
+                    if tipo == "empresa":
+                        c = identidad.consultar_ruc(doc)
+                        if not c.activo:
+                            raise identidad.NoEncontrado()
+                        datos = {"tipo": tipo, "documento": doc, "nombre": c.razon_social, "estado": c.estado,
+                                 "condicion": c.condicion, "direccion": c.direccion, "ubigeo": c.ubigeo}
+                    else:
+                        p = identidad.consultar_dni(doc)
+                        datos = {"tipo": tipo, "documento": doc, "nombre": p.nombre_completo,
+                                 "nombres": p.nombres, "apellidos": p.apellidos}
+                    request.session["empleador_validado"] = datos
+                    registrar(None, "Consultó documento de empleador", f"{'RUC' if tipo == 'empresa' else 'DNI'} {doc}")
+                except identidad.ErrorConsulta as e:
+                    if isinstance(e, identidad.NoEncontrado):
+                        error = ("No encontramos ese RUC activo en SUNAT. Revisa el número." if tipo == "empresa"
+                                 else "Ese DNI no figura en RENIEC. Revisa el número.")
+                    else:
+                        error, reintentar = _error_de_consulta(e)
+    contexto = {"form": form, "datos": datos, "error": error, "reintentar": reintentar}
+    if _es_consulta_js(request):
+        return render(request, "cuentas/_empleador_identificado.html", contexto)
+    return render(request, "cuentas/registro_empleador.html", contexto)
+
+
+def identificar_empleador(request):
+    """Ingreso del empleador: al escribir el RUC o DNI se muestra a qué cuenta corresponde (solo el nombre
+    comercial, que ya es público en sus ofertas). La contraseña se sigue pidiendo igual."""
+    from django.http import JsonResponse
+    numero = (request.GET.get("numero") or "").strip()
+    if not numero.isdigit() or len(numero) not in (8, 11):
+        return JsonResponse({"estado": "incompleto"})
+    if identidad.limite_superado(request):
+        return JsonResponse({"estado": "limite", "mensaje": "Demasiadas consultas. Espera una hora."})
+    u = Usuario.objects.filter(documento=numero, rol="empleador").select_related("empresa").first()
+    if not u:
+        return JsonResponse({"estado": "sin_cuenta", "registro": reverse("cuentas:registro_empleador")})
+    empresa = getattr(u, "empresa", None)
+    nombre = (empresa.nombre if empresa else "") or u.get_full_name()
+    validada = bool(empresa and empresa.validada_en) or bool(u.identidad_verificada)
+    return JsonResponse({"estado": "ok", "nombre": nombre,
+                         "fuente": ("SUNAT" if len(numero) == 11 else "RENIEC") if validada else ""})
 
 
 def registro_empleador_cuenta(request):
@@ -87,7 +125,7 @@ def registro_empleador_cuenta(request):
         return redirect("cuentas:registro_empleador")
     natural = datos["tipo"] == "natural"
     form = EmpleadorCuentaForm(request.POST or None, persona_natural=natural,
-                               initial={"nombre": datos["nombre"]})
+                               initial={} if natural else {"nombre": datos["nombre"]})
     if request.method == "POST" and form.is_valid():
         if Usuario.objects.filter(documento=datos["documento"], rol="empleador").exists():
             request.session.pop("empleador_validado", None)
@@ -117,73 +155,88 @@ def registro_empleador_cuenta(request):
     return render(request, "cuentas/registro_empleador_cuenta.html", {"form": form, "datos": datos})
 
 
+def _identificar_postulante(request, dni):
+    """Busca los nombres del DNI: primero en las cuentas existentes (sin gastar consultas) y, si es nuevo, en RENIEC.
+    Devuelve (datos, error, reintentar)."""
+    if identidad.limite_superado(request):
+        return None, "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo.", False
+    usuario = Usuario.objects.filter(documento=dni, rol="joven").first()
+    if usuario:  # ya tiene cuenta: no se duplica, solo se identifica
+        if not usuario.is_active:
+            return None, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.", False
+        return {"dni": dni, "nombres": usuario.first_name, "apellidos": usuario.last_name, "nuevo": False}, None, False
+    try:
+        p = identidad.consultar_dni(dni)
+    except identidad.NoEncontrado:
+        return None, "Ese DNI no figura en RENIEC. Revisa el número.", False
+    except identidad.ErrorConsulta as e:
+        return (None, *_error_de_consulta(e))
+    registrar(None, "Consultó DNI de postulante", f"DNI {dni}")
+    return {"dni": dni, "nombres": p.nombres, "apellidos": p.apellidos, "nuevo": True}, None, False
+
+
+def _destino_seguro(request, siguiente):
+    if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
+        return siguiente
+    return reverse("ofertas:lista")
+
+
 def ingreso_dni(request):
-    """Ingreso con DNI – Postulante. Sin contraseña ni fecha de nacimiento.
-    - DNI ya registrado: entra directo.
-    - DNI nuevo: se consulta RENIEC; si no es válido, no entra; si es válido, confirma sus datos."""
+    """Ingreso con DNI – Postulante. Sin usuario, contraseña ni registro.
+    1) Escribe su DNI  2) se muestran sus nombres y apellidos (RENIEC)  3) pulsa «Ingresar»."""
     if request.user.is_authenticated and request.user.es_joven:
         return redirect("ofertas:lista")
-    form = IngresoDNIForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        dni = form.cleaned_data["dni"]
-        usuario = Usuario.objects.filter(documento=dni, rol="joven").first()
-        if usuario:
-            if not usuario.is_active:
-                form.add_error(None, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.")
-                return render(request, "cuentas/ingreso_dni.html", {"form": form})
-            login(request, usuario, backend=BACKEND)
-            registrar(usuario, "Ingresó con DNI", usuario)
-            messages.success(request, f"¡Hola, {usuario.first_name}!")
-            siguiente = request.GET.get("next", "")
-            if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
-                return redirect(siguiente)
-            return redirect("ofertas:lista")
-        if identidad.limite_superado(request):
-            form.add_error(None, "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo.")
-            return render(request, "cuentas/ingreso_dni.html", {"form": form})
-        try:
-            p = identidad.consultar_dni(dni)
-        except identidad.NoEncontrado:
-            form.add_error("dni", "Ese DNI no es válido según RENIEC. Revisa el número.")
-        except identidad.ErrorConsulta as e:
-            form.add_error(None, e.mensaje)
+    siguiente = request.POST.get("next") or request.GET.get("next", "")
+    accion = request.POST.get("accion", "consultar")
+    datos, error, reintentar = None, None, False
+    form = IngresoDNIForm(request.POST if request.method == "POST" and accion == "consultar" else None,
+                          initial={"dni": request.GET.get("dni", "")})
+
+    if request.method == "POST" and accion == "ingresar":
+        datos = request.session.get("dni_validado")
+        # El DNI sale de la sesión (lo que se consultó), no del formulario: no se puede cambiar a mano.
+        if not datos or datos["dni"] != request.POST.get("dni"):
+            messages.info(request, "Vuelve a escribir tu DNI.")
+            return redirect("cuentas:ingreso_dni")
+        if datos["nuevo"] and not request.POST.get("acepto"):
+            error = "Para ingresar acepta los Términos y la Política de privacidad."
         else:
-            request.session["dni_validado"] = {"dni": dni, "nombres": p.nombres, "apellidos": p.apellidos,
-                                               "next": request.GET.get("next", "")}
-            registrar(None, "Consultó DNI de postulante", f"DNI {dni}")
-            return redirect("cuentas:confirmar_dni")
-    return render(request, "cuentas/ingreso_dni.html", {"form": form})
+            usuario = Usuario.objects.filter(documento=datos["dni"], rol="joven").first()
+            if usuario is None:
+                ahora = timezone.now()
+                usuario = Usuario(rol="joven", documento=datos["dni"], first_name=datos["nombres"][:150],
+                                  last_name=datos["apellidos"][:150], acepto_tratamiento_datos=ahora,
+                                  identidad_verificada=ahora)
+                usuario.set_unusable_password()  # el postulante no usa contraseña
+                usuario.save()
+                PerfilJoven.objects.create(usuario=usuario, nombres=datos["nombres"][:80],
+                                           apellidos=datos["apellidos"][:80])
+                registrar(usuario, "Ingresó por primera vez con DNI", usuario, "Identidad validada con RENIEC")
+            elif not usuario.is_active:
+                request.session.pop("dni_validado", None)
+                messages.error(request, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.")
+                return redirect("cuentas:ingreso_dni")
+            else:
+                registrar(usuario, "Ingresó con DNI", usuario)
+            request.session.pop("dni_validado", None)
+            login(request, usuario, backend=BACKEND)
+            messages.success(request, f"¡Hola, {usuario.first_name.title()}!")
+            return redirect(_destino_seguro(request, siguiente))
+    elif request.method == "POST":
+        request.session.pop("dni_validado", None)
+        if form.is_valid():
+            datos, error, reintentar = _identificar_postulante(request, form.cleaned_data["dni"])
+            if datos:
+                request.session["dni_validado"] = datos
+    contexto = {"form": form, "datos": datos, "error": error, "reintentar": reintentar, "siguiente": siguiente}
+    if _es_consulta_js(request):
+        return render(request, "cuentas/_dni_identificado.html", contexto)
+    return render(request, "cuentas/ingreso_dni.html", contexto)
 
 
 def confirmar_dni(request):
-    datos = request.session.get("dni_validado")
-    if not datos:
-        return redirect("cuentas:ingreso_dni")
-    if request.method == "POST" and request.POST.get("accion") == "otro":
-        request.session.pop("dni_validado", None)
-        return redirect("cuentas:ingreso_dni")
-    form = ConfirmarDNIForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        if not Usuario.objects.filter(documento=datos["dni"], rol="joven").exists():
-            ahora = timezone.now()
-            usuario = Usuario(rol="joven", documento=datos["dni"], first_name=datos["nombres"][:150],
-                              last_name=datos["apellidos"][:150], whatsapp=form.cleaned_data["whatsapp"] or None,
-                              email=form.cleaned_data.get("correo") or None,
-                              acepto_tratamiento_datos=ahora, identidad_verificada=ahora)
-            usuario.set_unusable_password()  # el postulante no usa contraseña
-            usuario.save()
-            PerfilJoven.objects.create(usuario=usuario, nombres=datos["nombres"][:80], apellidos=datos["apellidos"][:80])
-            registrar(usuario, "Ingresó por primera vez con DNI", usuario, "Identidad validada con RENIEC")
-        else:
-            usuario = Usuario.objects.get(documento=datos["dni"], rol="joven")
-        request.session.pop("dni_validado", None)
-        login(request, usuario, backend=BACKEND)
-        messages.success(request, f"¡Bienvenido, {usuario.first_name}! Completa tu perfil para postular.")
-        siguiente = datos.get("next", "")
-        if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
-            return redirect(siguiente)
-        return redirect("ofertas:lista")
-    return render(request, "cuentas/confirmar_dni.html", {"form": form, "datos": datos})
+    """Dirección antigua: ahora todo ocurre en la misma página del ingreso con DNI."""
+    return redirect("cuentas:ingreso_dni")
 
 
 def registro(request):

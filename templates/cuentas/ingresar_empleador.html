@@ -11,7 +11,7 @@
       <span class="icono azul">{% include "iconos/maletin.html" %}</span>
       <div><h1>Ingreso con cuenta</h1><p>Empleador · Publica ofertas y gestiona tus convocatorias</p></div>
     </div>
-    <form method="post">{% csrf_token %}
+    <form method="post" data-cuenta-url="{% url 'cuentas:identificar_empleador' %}">{% csrf_token %}
       {% include "_form.html" %}
       <input type="hidden" name="next" value="{{ next }}">
       <button class="boton ancho" style="background:var(--azul)" type="submit">Ingresar</button>

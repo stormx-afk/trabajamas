@@ -14,6 +14,7 @@ urlpatterns = [
     path("postulante/confirmar/", views.confirmar_dni, name="confirmar_dni"),
     path("empleador/", views.IngresarEmpleador.as_view(), name="ingresar_empleador"),
     path("empleador/registro/", views.registro_empleador, name="registro_empleador"),
+    path("empleador/identificar/", views.identificar_empleador, name="identificar_empleador"),
     path("cambiar-clave/", views.CambiarClave.as_view(), name="cambiar_clave"),
     path("clave-cambiada/", auth_views.PasswordChangeDoneView.as_view(
         template_name="cuentas/clave_cambiada.html"), name="clave_cambiada"),

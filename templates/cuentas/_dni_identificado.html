@@ -1,0 +1,31 @@
+{% if datos %}
+  <div class="identificado" role="status">
+    <div class="identificado-titulo">✓ DNI validado con RENIEC</div>
+    <dl class="datos-oficiales">
+      <div><dt>Nombres</dt><dd>{{ datos.nombres }}</dd></div>
+      <div><dt>Apellidos</dt><dd>{{ datos.apellidos }}</dd></div>
+    </dl>
+    <form method="post" action="{% url 'cuentas:ingreso_dni' %}">{% csrf_token %}
+      <input type="hidden" name="accion" value="ingresar">
+      <input type="hidden" name="dni" value="{{ datos.dni }}">
+      <input type="hidden" name="next" value="{{ siguiente }}">
+      {% if datos.nuevo %}
+        <label class="casilla"><input type="checkbox" name="acepto" required> Acepto los
+          <a href="{% url 'terminos' %}" target="_blank">Términos y la Política de privacidad</a></label>
+      {% endif %}
+      {% if error %}<div class="error-campo">{{ error }}</div>{% endif %}
+      <button class="boton ancho" type="submit">Ingresar</button>
+    </form>
+    <a class="no-soy-yo" href="{% url 'cuentas:ingreso_dni' %}" data-limpiar>No soy yo / usar otro DNI</a>
+  </div>
+{% elif error or form.errors %}
+  <div class="errores-generales" role="alert">
+    {% if error %}{{ error }}{% else %}{% for e in form.dni.errors %}{{ e }}{% endfor %}{% endif %}
+    {% if reintentar %}
+      <form method="post" action="{% url 'cuentas:ingreso_dni' %}" style="margin-top:8px">{% csrf_token %}
+        <input type="hidden" name="dni" value="{{ form.dni.value }}"><input type="hidden" name="next" value="{{ siguiente }}">
+        <button class="boton secundario chico" type="submit" data-reintentar>Reintentar</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}

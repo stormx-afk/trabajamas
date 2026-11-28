@@ -1,0 +1,31 @@
+{% if datos %}
+  <div class="identificado azul" role="status">
+    <div class="identificado-titulo">✓ {% if datos.tipo == "empresa" %}RUC validado con SUNAT{% else %}DNI validado con RENIEC{% endif %}</div>
+    <dl class="datos-oficiales">
+      <div><dt>{% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %}</dt><dd>{{ datos.documento }}</dd></div>
+      <div><dt>{% if datos.tipo == "empresa" %}Razón social{% else %}Nombres y apellidos{% endif %}</dt><dd>{{ datos.nombre }}</dd></div>
+      {% if datos.tipo == "empresa" %}<div><dt>Estado / condición</dt><dd>{{ datos.estado }} / {{ datos.condicion }}</dd></div>{% endif %}
+    </dl>
+    {% if datos.tipo == "empresa" and datos.condicion|upper != "HABIDO" %}
+      <div class="aviso">Tu RUC figura como «{{ datos.condicion }}». Puedes registrarte, pero un moderador revisará tu cuenta antes de verificarla.</div>
+    {% endif %}
+    {% if datos.tipo == "natural" %}<p class="fuente-dato">En el siguiente paso puedes escribir el nombre comercial de tu negocio o emprendimiento.</p>{% endif %}
+    <p class="fuente-dato">Estos datos vienen de {% if datos.tipo == "empresa" %}SUNAT{% else %}RENIEC{% endif %} y no se pueden editar.</p>
+    <div class="acciones">
+      <a class="boton" style="background:var(--azul)" href="{% url 'cuentas:registro_empleador_cuenta' %}">Son correctos, continuar</a>
+      <form method="post" action="{% url 'cuentas:registro_empleador' %}">{% csrf_token %}<input type="hidden" name="accion" value="otro">
+        <button class="boton secundario" type="submit" data-limpiar>Usar otro documento</button></form>
+    </div>
+  </div>
+{% elif error or form.errors %}
+  <div class="errores-generales" role="alert">
+    {% if error %}{{ error }}{% else %}{% for e in form.documento.errors %}{{ e }}{% endfor %}{% endif %}
+    {% if "Ingresa con tu contraseña" in form.documento.errors.0 %} <a href="{% url 'cuentas:ingresar_empleador' %}">Ir al ingreso</a>{% endif %}
+    {% if reintentar %}
+      <form method="post" action="{% url 'cuentas:registro_empleador' %}" style="margin-top:8px">{% csrf_token %}
+        <input type="hidden" name="documento" value="{{ form.documento.value }}">
+        <button class="boton secundario chico" type="submit" data-reintentar>Reintentar</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}

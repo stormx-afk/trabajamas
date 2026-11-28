@@ -187,3 +187,94 @@ document.addEventListener("DOMContentLoaded", function () {
     t.addEventListener("input", act); act();
   });
 });
+
+
+/* Identificación automática: al completar el DNI (8) o RUC (11) se consulta y se muestran los nombres. */
+(function () {
+  document.querySelectorAll("form.form-identificar").forEach(function (form) {
+    var input = form.querySelector("[data-identificar]");
+    var destino = document.querySelector(form.dataset.destino);
+    var boton = form.querySelector(".boton-consultar");
+    if (!input || !destino) return;
+    var largos = input.dataset.identificar === "postulante" ? [8] : [8, 11];
+    var ultimo = "", enCurso = null;
+
+    function consultar() {
+      var numero = input.value.replace(/\D/g, "");
+      if (enCurso) enCurso.abort();
+      enCurso = new AbortController();
+      ultimo = numero;
+      destino.innerHTML = '<div class="consultando">Consultando ' + (numero.length === 11 ? "SUNAT" : "RENIEC") + "…</div>";
+      var datos = new FormData(form);
+      datos.set(input.name, numero);
+      datos.set("accion", "consultar");
+      fetch(form.action, {method: "POST", body: datos, headers: {"X-Requested-With": "fetch"}, signal: enCurso.signal})
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          destino.innerHTML = html;
+          var ok = destino.querySelector(".identificado");
+          if (boton) boton.hidden = !!ok;
+          var ingresar = destino.querySelector(".identificado button, .identificado .boton");
+          if (ingresar && !destino.querySelector("input[name=acepto]")) ingresar.focus();
+        })
+        .catch(function (e) {
+          if (e.name === "AbortError") return;
+          destino.innerHTML = '<div class="errores-generales" role="alert">No hay conexión con el servidor. ' +
+            '<button type="button" class="boton secundario chico" data-reintentar>Reintentar</button></div>';
+        });
+    }
+
+    input.addEventListener("input", function () {
+      var limpio = input.value.replace(/\D/g, "");
+      if (limpio !== input.value) input.value = limpio;
+      if (largos.indexOf(limpio.length) >= 0 && limpio !== ultimo) {
+        consultar();
+      } else if (largos.indexOf(limpio.length) < 0) {
+        ultimo = "";
+        destino.innerHTML = "";
+        if (boton) boton.hidden = false;
+      }
+    });
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); consultar(); });
+    destino.addEventListener("click", function (ev) {
+      if (ev.target.closest("[data-reintentar]")) { ev.preventDefault(); consultar(); }
+      if (ev.target.closest("[data-limpiar]")) {
+        ev.preventDefault();
+        input.value = ""; ultimo = ""; destino.innerHTML = "";
+        if (boton) boton.hidden = false;
+        input.focus();
+      }
+    });
+  });
+
+  /* Ingreso del empleador: muestra a qué cuenta corresponde el RUC/DNI; la contraseña se pide igual. */
+  var formCuenta = document.querySelector("form[data-cuenta-url]");
+  if (formCuenta) {
+    var campo = formCuenta.querySelector("input[name=username]");
+    var aviso = document.createElement("div");
+    aviso.className = "cuenta-identificada";
+    aviso.setAttribute("aria-live", "polite");
+    campo.insertAdjacentElement("afterend", aviso);
+    var anterior = "";
+    campo.addEventListener("input", function () {
+      var n = campo.value.trim();
+      if (n === anterior) return;
+      anterior = n;
+      if (!/^\d{8}$|^\d{11}$/.test(n)) { aviso.textContent = ""; return; }
+      fetch(formCuenta.dataset.cuentaUrl + "?numero=" + encodeURIComponent(n))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (campo.value.trim() !== n) return;
+          if (d.estado === "ok") {
+            aviso.innerHTML = "";
+            var b = document.createElement("b"); b.textContent = d.nombre;
+            aviso.append("✓ Cuenta de ", b, d.fuente ? " (validada con " + d.fuente + ")" : "");
+            aviso.className = "cuenta-identificada ok";
+          } else if (d.estado === "sin_cuenta") {
+            aviso.innerHTML = 'No hay una cuenta con este documento. <a href="' + d.registro + '">Crear cuenta</a>';
+            aviso.className = "cuenta-identificada";
+          } else { aviso.textContent = d.mensaje || ""; aviso.className = "cuenta-identificada"; }
+        }).catch(function () { aviso.textContent = ""; });
+    });
+  }
+})();
