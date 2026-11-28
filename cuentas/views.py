@@ -135,7 +135,7 @@ def registro_empleador_cuenta(request):
         contacto = datos["nombre"] if natural else d["contacto_nombre"]
         partes = contacto.split(" ", 1)
         ahora = timezone.now()
-        usuario = Usuario(rol="empleador", documento=datos["documento"], first_name=partes[0][:150],
+        usuario = Usuario(rol="empleador", documento=datos["documento"], username=d["usuario"], first_name=partes[0][:150],
                           last_name=(partes[1] if len(partes) > 1 else "")[:150], email=d["email"] or None,
                           whatsapp=d["whatsapp"], acepto_tratamiento_datos=ahora, identidad_verificada=ahora)
         usuario.set_password(d["password1"])
@@ -164,7 +164,9 @@ def _identificar_postulante(request, dni):
     if usuario:  # ya tiene cuenta: no se duplica, solo se identifica
         if not usuario.is_active:
             return None, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.", False
-        return {"dni": dni, "nombres": usuario.first_name, "apellidos": usuario.last_name, "nuevo": False}, None, False
+        demo = bool(usuario.email and usuario.email.endswith("@demo.trabajamas"))
+        return {"dni": dni, "nombres": usuario.first_name, "apellidos": usuario.last_name, "nuevo": False,
+                "demo": demo}, None, False
     try:
         p = identidad.consultar_dni(dni)
     except identidad.NoEncontrado:
@@ -178,14 +180,14 @@ def _identificar_postulante(request, dni):
 def _destino_seguro(request, siguiente):
     if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
         return siguiente
-    return reverse("ofertas:lista")
+    return reverse("inicio")
 
 
 def ingreso_dni(request):
     """Ingreso con DNI – Postulante. Sin usuario, contraseña ni registro.
     1) Escribe su DNI  2) se muestran sus nombres y apellidos (RENIEC)  3) pulsa «Ingresar»."""
     if request.user.is_authenticated and request.user.es_joven:
-        return redirect("ofertas:lista")
+        return redirect("inicio")
     siguiente = request.POST.get("next") or request.GET.get("next", "")
     accion = request.POST.get("accion", "consultar")
     datos, error, reintentar = None, None, False

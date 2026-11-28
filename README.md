@@ -124,6 +124,8 @@ Controles adicionales:
 |---|---|---|
 | `DECOLECTA_TOKEN` | Consulta de DNI (RENIEC) y RUC (SUNAT) | Para registrar DNI/RUC nuevos |
 | `IDENTIDAD_MAX_CONSULTAS_POR_HORA` | Límite de consultas por conexión (por defecto 10) | No |
+| `CLAVE_DEMO` | Contraseña de las cuentas demo `empresa.demo` y `negocio.demo` | Para la demostración |
+| `MODO_DEMO` | 1 = demostración (por defecto), 0 = uso real | No |
 | `CLAVE_MODERADOR` | Contraseña inicial del moderador. Se aplica una sola vez por valor y el sistema obliga a cambiarla al primer ingreso | Sí, para entrar como moderador |
 | `ANTHROPIC_API_KEY` | Revisión automática de ofertas con IA | No (sin ella, todo pasa al moderador) |
 | `BREVO_API_KEY` y `CORREO_REMITENTE` | Envío de correos (recuperar contraseña y avisos) | Para enviar correos |
@@ -131,6 +133,31 @@ Controles adicionales:
 **Correo con Brevo:** crear una cuenta gratis en brevo.com (300 correos al día), verificar el correo remitente en
 *Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
 porque el plan gratis de Render bloquea los puertos de correo SMTP.
+
+## 2.7. Versión 9: presentación en clase (dos paneles conectados y 25 ofertas de demostración)
+
+**Modo demostración** (`MODO_DEMO=1`, activado por defecto). En cada despliegue, `preparar_produccion` ejecuta
+`cargar_demo`: 25 ofertas aprobadas (Juliaca 7, Arequipa 10, Cusco 8) de 15 empleadores ficticios (empresas formales
+y pequeños negocios), 3 postulantes, algunas postulaciones, un CV y una constancia en PDF y 3 opiniones. Todo lleva la
+etiqueta «Demostración», los correos usan el dominio inexistente `demo.trabajamas`, las empresas demo no tienen RUC y los
+DNI demo empiezan con 000000. Si los datos ya existen, solo se renuevan las fechas. Con `MODO_DEMO=0` se borran.
+
+**Revisión automática.** Si `ANTHROPIC_API_KEY` está configurada, revisa la IA (Claude). Si no, en modo demostración
+se usan reglas automáticas (cobros, datos bancarios, contenido sexual o discriminatorio, estafas comunes) y la oferta
+queda marcada como «revisión de demostración». Si algo es sospechoso, va a un moderador.
+
+**Portada.** «Tu talento tiene nuevas oportunidades» con dos paneles: Postulante (DNI → nombre con DNI enmascarado →
+Ingresar) y Empleador (usuario o RUC/DNI + contraseña, crear cuenta). En el registro el empleador elige un nombre de usuario.
+
+**Panel del postulante.** Inicio con bienvenida, buscador, empleos por ciudad, recomendadas, últimas y categorías;
+filtros por ciudad, categoría, puesto, salario, tipo de empleo y nivel de estudios; detalle con todos los datos;
+Mis postulaciones (estado, entrevistas, respuestas); Opiniones moderadas (solo nombre e inicial; se retienen las que
+traen teléfonos, correos, DNI o insultos).
+
+**Panel del empleador.** Solo sus publicaciones. Resumen con 5 indicadores (publicados, activos, interesados,
+postulantes, por revisar), gráfico de barras y gráfico circular; publicar en 4 secciones; editar, cerrar y eliminar.
+
+**Avisos.** Cada aviso indica si además salió por correo o si es solo interno (cuando Brevo no está configurado).
 
 ## 2.8. Versión 8: identificación automática con DNI o RUC
 
@@ -284,7 +311,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 107 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 118 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 

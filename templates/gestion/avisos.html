@@ -3,10 +3,11 @@
 {% block contenido %}
 <div class="formulario-acceso" style="max-width:720px">
   <h1>Mis avisos</h1>
+  <p class="fuente-dato">{% if correo_activo %}Los avisos importantes también se envían a tu correo.{% else %}<span class="demo-tag">Modo demostración</span> El envío de correos no está configurado: los avisos se muestran solo aquí, dentro de la plataforma.{% endif %}</p>
   {% for a in avisos %}
     <a class="aviso-item{% if not a.leida %} nuevo{% endif %}" href="{{ a.enlace|default:'#' }}">
       <span class="punto-aviso" aria-hidden="true"></span>
-      <span class="texto-aviso">{{ a.texto }}<small>{{ a.creada|date:"d/m/Y H:i" }}</small></span>
+      <span class="texto-aviso">{{ a.texto }}<small>{{ a.creada|date:"d/m/Y H:i" }} · {% if a.por_correo %}<span class="via-correo">✉ Enviado también por correo</span>{% else %}Aviso interno{% endif %}</small></span>
     </a>
   {% empty %}
     <div class="tarjeta vacio">No tienes avisos todavía. Aquí te avisaremos cuando cambie el estado de tus postulaciones o de tus ofertas.</div>

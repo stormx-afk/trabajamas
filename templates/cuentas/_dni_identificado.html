@@ -1,7 +1,8 @@
 {% if datos %}
   <div class="identificado" role="status">
-    <div class="identificado-titulo">✓ DNI validado con RENIEC</div>
+    <div class="identificado-titulo">{% if datos.demo %}✓ Postulante de demostración{% else %}✓ DNI validado con RENIEC{% endif %}</div>
     <dl class="datos-oficiales">
+      <div><dt>DNI</dt><dd>{{ datos.dni|slice:":4" }}****</dd></div>
       <div><dt>Nombres</dt><dd>{{ datos.nombres }}</dd></div>
       <div><dt>Apellidos</dt><dd>{{ datos.apellidos }}</dd></div>
     </dl>
@@ -14,7 +15,7 @@
           <a href="{% url 'terminos' %}" target="_blank">Términos y la Política de privacidad</a></label>
       {% endif %}
       {% if error %}<div class="error-campo">{{ error }}</div>{% endif %}
-      <button class="boton ancho" type="submit">Ingresar</button>
+      <button class="boton ancho" type="submit">Sí, soy yo · Ingresar</button>
     </form>
     <a class="no-soy-yo" href="{% url 'cuentas:ingreso_dni' %}" data-limpiar>No soy yo / usar otro DNI</a>
   </div>

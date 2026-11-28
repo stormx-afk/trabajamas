@@ -178,10 +178,10 @@ class ConfirmarDNIForm(forms.Form):
 
 
 class IngresarEmpleadorForm(AuthenticationForm):
-    username = forms.CharField(label="RUC (empresa) o DNI (persona natural)", max_length=11,
-                               widget=forms.TextInput(attrs={"inputmode": "numeric", "autofocus": True}))
+    username = forms.CharField(label="Usuario, RUC o DNI", max_length=150,
+                               widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "username"}))
     error_messages = {
-        "invalid_login": "RUC/DNI o contraseña incorrectos.",
+        "invalid_login": "Usuario (o RUC/DNI) o contraseña incorrectos.",
         "inactive": "Esta cuenta está bloqueada. Escríbenos si crees que es un error.",
     }
 
@@ -232,6 +232,11 @@ class EmpleadorCuentaForm(forms.Form):
                              help_text="Cómo te verán los postulantes. Si lo dejas vacío se usa el nombre oficial.")
     contacto_nombre = forms.CharField(label="Persona de contacto", max_length=100)
     rubro = forms.ChoiceField(choices=RUBROS)
+    usuario = forms.RegexField(
+        label="Nombre de usuario", max_length=30, regex=r"^[a-zA-Z][a-zA-Z0-9._-]{3,29}$",
+        help_text="Con él ingresarás (también puedes usar tu RUC o DNI). 4 a 30 letras, números, punto o guion. Ej.: polleria.leno",
+        error_messages={"invalid": "Usa de 4 a 30 caracteres: empieza con una letra; luego letras, números, punto o guion."},
+        widget=forms.TextInput(attrs={"autocomplete": "username", "autocapitalize": "none"}))
     whatsapp = forms.CharField(label="WhatsApp", max_length=9, validators=[validar_whatsapp],
                                widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
     email = forms.EmailField(label="Correo", help_text="Lo usamos para avisarte de nuevos postulantes y para recuperar tu contraseña.")
@@ -246,13 +251,21 @@ class EmpleadorCuentaForm(forms.Form):
             self.fields["nombre"].label = "Nombre comercial de tu negocio o emprendimiento"
             self.fields["nombre"].help_text = ("Opcional. Ej.: «Juguería Doña Rosa». Los postulantes verán este nombre "
                                                "junto a tus nombres validados con RENIEC.")
-        self.order_fields(["nombre"] + [c for c in self.fields if c != "nombre"])
+        self.fields["whatsapp"].required = False
+        self.fields["whatsapp"].label = "Celular / WhatsApp (opcional)"
+        self.order_fields(["nombre", "contacto_nombre", "rubro", "email", "usuario", "password1", "password2", "whatsapp", "acepto"])
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()
         if email and Usuario.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("Ya existe una cuenta con este correo.")
         return email
+
+    def clean_usuario(self):
+        usuario = self.cleaned_data["usuario"].strip().lower()
+        if Usuario.objects.filter(username__iexact=usuario).exists() or usuario in ("moderador", "admin"):
+            raise forms.ValidationError("Ese nombre de usuario ya está en uso. Prueba otro.")
+        return usuario
 
     def clean_whatsapp(self):
         numero = self.cleaned_data["whatsapp"].strip()

@@ -229,7 +229,8 @@ def auditoria(request):
 def avisos(request):
     lista = list(Notificacion.objects.filter(usuario=request.user)[:50])
     Notificacion.objects.filter(usuario=request.user, leida=False).update(leida=True)
-    return render(request, "gestion/avisos.html", {"avisos": lista})
+    from .correo import correo_activo
+    return render(request, "gestion/avisos.html", {"avisos": lista, "correo_activo": correo_activo()})
 
 
 def ya_respondio(usuario):

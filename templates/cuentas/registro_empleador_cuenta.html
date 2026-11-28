@@ -10,7 +10,7 @@
     </div>
     <form method="post" novalidate>{% csrf_token %}
       {% include "_form.html" %}
-      <p class="fuente-dato">Para ingresar usarás tu {% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %} y esta contraseña.</p>
+      <p class="fuente-dato">Para ingresar usarás tu nombre de usuario (o tu {% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %}) y esta contraseña.</p>
       <button class="boton ancho" style="background:var(--azul)" type="submit">Crear cuenta e ingresar</button>
     </form>
   </div>

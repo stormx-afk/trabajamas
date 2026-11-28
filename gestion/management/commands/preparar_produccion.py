@@ -24,12 +24,23 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opts):
-        n_ofertas, _ = Oferta.objects.filter(es_ejemplo=True).delete()
-        demo = Usuario.objects.filter(
-            Q(username__endswith="@demo.trabajamas") | Q(username__in=USUARIOS_DE_EJEMPLO)
-        ).exclude(username="moderador")
-        n_usuarios = demo.count()
-        demo.delete()
+        from django.conf import settings as conf
+        from django.core.management import call_command
+        if conf.MODO_DEMO:
+            # Presentación en clase: se mantienen (o se cargan) las 25 ofertas de demostración.
+            n_ofertas = n_usuarios = 0
+            # Se quitan los ejemplos antiguos (versión 1) que no son de la demostración actual.
+            Oferta.objects.filter(es_ejemplo=True).exclude(empresa__usuario__email__endswith="@demo.trabajamas").delete()
+            Usuario.objects.filter(Q(username__in=USUARIOS_DE_EJEMPLO)).delete()
+            call_command("cargar_demo", stdout=self.stdout)
+        else:
+            n_ofertas, _ = Oferta.objects.filter(es_ejemplo=True).delete()
+            demo = Usuario.objects.filter(
+                Q(username__endswith="@demo.trabajamas") | Q(username__in=USUARIOS_DE_EJEMPLO)
+                | Q(email__endswith="@demo.trabajamas")
+            ).exclude(username="moderador")
+            n_usuarios = demo.count()
+            demo.delete()
 
         clave = os.environ.get("CLAVE_MODERADOR") or os.environ.get("CLAVE_DEMO")
         mod, creado = Usuario.objects.get_or_create(

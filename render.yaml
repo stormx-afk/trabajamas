@@ -29,6 +29,12 @@ services:
       # Contraseña de la cuenta "moderador"
       - key: CLAVE_MODERADOR
         sync: false
+      # Contraseña de las cuentas de empleador de demostración (empresa.demo y negocio.demo)
+      - key: CLAVE_DEMO
+        sync: false
+      # 1 = presentación en clase (25 ofertas de demostración); 0 = uso real (se borran)
+      - key: MODO_DEMO
+        value: "1"
       # Revisión automática de ofertas con IA (Claude)
       - key: ANTHROPIC_API_KEY
         sync: false

@@ -20,15 +20,21 @@
     <a class="logo" href="{% url 'portada' %}" aria-label="TRABAJA +, ir a la portada">TRABAJA<span>+</span></a>
     <button class="menu-boton" aria-expanded="false" aria-controls="menu">Menú</button>
     <nav class="menu" id="menu" aria-label="Menú principal">
-      <a href="{% url 'portada' %}">Inicio</a>
       {% if user.is_authenticated %}
-        {% if user.es_joven or user.es_empleador or user.es_moderador %}<a href="{% url 'ofertas:lista' %}">Ofertas</a>{% endif %}
         {% if user.es_joven %}
+          <a href="{% url 'inicio' %}">Inicio</a>
+          <a href="{% url 'ofertas:lista' %}">Buscar empleos</a>
           <a href="{% url 'ofertas:mis_postulaciones' %}">Mis postulaciones</a>
+          <a href="{% url 'ofertas:opiniones' %}">Opiniones</a>
           <a href="{% url 'cuentas:perfil' %}">Mi perfil</a>
         {% elif user.es_empleador %}
-          <a href="{% url 'ofertas:panel_empleador' %}">Mis ofertas</a>
-          <a class="destacado" href="{% url 'ofertas:publicar' %}">Publicar oferta</a>
+          <a href="{% url 'ofertas:panel_empleador' %}">Resumen</a>
+          <a href="{% url 'ofertas:panel_empleador' %}#publicaciones">Mis publicaciones</a>
+          <a href="{% url 'cuentas:empresa' %}">Mi negocio</a>
+          <a class="destacado azul" href="{% url 'ofertas:publicar' %}">+ Publicar empleo</a>
+        {% else %}
+          <a href="{% url 'portada' %}">Inicio</a>
+          <a href="{% url 'ofertas:lista' %}">Ofertas</a>
         {% endif %}
         <a href="{% url 'avisos' %}" class="enlace-avisos">Avisos{% if avisos_sin_leer %} <span class="contador-avisos" aria-label="{{ avisos_sin_leer }} sin leer">{{ avisos_sin_leer }}</span>{% endif %}</a>
         {% if user.es_moderador %}
@@ -39,6 +45,7 @@
           <button class="enlace" type="submit">Salir</button>
         </form>
       {% else %}
+        <a href="{% url 'portada' %}">Inicio</a>
         <a class="destacado" href="{% url 'cuentas:ingreso_dni' %}">Postulante (DNI)</a>
         <a class="destacado azul" href="{% url 'cuentas:ingresar_empleador' %}">Empleador</a>
       {% endif %}

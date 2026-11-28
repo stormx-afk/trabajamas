@@ -34,6 +34,7 @@ class Notificacion(models.Model):
     texto = models.CharField(max_length=240)
     enlace = models.CharField(max_length=200, blank=True)
     leida = models.BooleanField(default=False)
+    por_correo = models.BooleanField(default=False, help_text="Verdadero si además salió un correo real.")
     creada = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -50,7 +51,7 @@ def notificar(usuario, texto, enlace="", asunto=None, cuerpo_correo=None, correo
     Devuelve True si el correo se envió."""
     if not usuario:
         return False
-    Notificacion.objects.create(usuario=usuario, texto=texto[:240], enlace=enlace[:200])
+    aviso = Notificacion.objects.create(usuario=usuario, texto=texto[:240], enlace=enlace[:200])
     destino = correo or usuario.email
     if not destino:
         return False
@@ -63,9 +64,12 @@ def notificar(usuario, texto, enlace="", asunto=None, cuerpo_correo=None, correo
     cuerpo = cuerpo_correo or texto
     cuerpo = f"{cuerpo}\n\nVer en TRABAJA +: {base}{enlace}\n\n— TRABAJA + · Plataforma de empleo del Perú"
     try:
-        return send_mail(asunto or "Tienes un aviso en TRABAJA +", cuerpo, None, [destino], fail_silently=False) > 0
+        enviado = send_mail(asunto or "Tienes un aviso en TRABAJA +", cuerpo, None, [destino], fail_silently=False) > 0
     except Exception:
         return False
+    if enviado:
+        Notificacion.objects.filter(pk=aviso.pk).update(por_correo=True)
+    return enviado
 
 
 class Encuesta(models.Model):
