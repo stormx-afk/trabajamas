@@ -88,7 +88,7 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "cuentas:ingresar"
+LOGIN_URL = "cuentas:ingreso_dni"
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "portada"
 
@@ -119,3 +119,7 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 2  # el enlace para cambiar la contraseña va
 # Número de WhatsApp que se muestra en las ofertas simuladas (de ejemplo). Vacío = no se muestra el botón.
 WHATSAPP_DEMO = os.environ.get("WHATSAPP_DEMO", "")
 SITIO_URL = os.environ.get("SITIO_URL", "https://trabajamas.onrender.com")
+
+# Moderación de ofertas con IA (Claude, de Anthropic). Sin clave: las ofertas quedan pendientes de revisión humana.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+IA_MODELO = os.environ.get("IA_MODELO", "claude-haiku-5-5")

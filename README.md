@@ -52,9 +52,13 @@ La pantalla inicial (portada) tiene dos accesos:
 |---|---|
 | Postulante (Luz Mamani, ficticia) | Ingreso con DNI: `70000001` |
 | Postulante (José Quispe, ficticio) | Ingreso con DNI: `70000002` |
-| Empleador empresa (Hostal Kantuta Andina) | Ingreso con cuenta: RUC `20600000011`, contraseña `TrabajaMas2026` |
-| Empleador persona natural (Panadería Doña Sabina) | DNI `40000005`, contraseña `TrabajaMas2026` |
-| Moderador (servidor del MTPE) | Menú "Otras formas de ingresar": usuario `moderador`, contraseña `TrabajaMas2026` |
+| Empleador empresa (Hostal Kantuta Andina) | Ingreso con cuenta: RUC `20600000011` + contraseña de prueba |
+| Empleador persona natural (Panadería Doña Sabina) | DNI `40000005` + contraseña de prueba |
+| Moderador (servidor del MTPE) | Menú "Otras formas de ingresar": usuario `moderador` + contraseña de prueba |
+
+**La contraseña de prueba no se publica aquí** (el repositorio es público). Se define en Render, en *Environment*,
+con la variable `CLAVE_DEMO`: en cada despliegue, el moderador y las empresas de prueba pasan a usar esa contraseña.
+En tu computadora: `set CLAVE_DEMO=tu-clave` (Windows) antes de `python manage.py cargar_ejemplos`.
 
 Las cuentas de prueba ya existen en la base de datos, por eso entran sin consultar RENIEC/SUNAT.
 Para registrar DNI o RUC **nuevos** hace falta activar la consulta (sección 2.1).
@@ -113,6 +117,57 @@ Controles adicionales:
 - Registro de auditoría: quién hizo qué y cuándo (trazabilidad).
 - Las prácticas se distinguen de los empleos (Ley N.° 28518).
 - Se mantiene una opción alternativa para postulantes: cuenta con correo o WhatsApp y contraseña.
+
+## 3.1. Variables que se configuran en Render (Environment)
+
+| Variable | Para qué sirve | ¿Obligatoria? |
+|---|---|---|
+| `DECOLECTA_TOKEN` | Consulta de DNI (RENIEC) y RUC (SUNAT) | Para registrar DNI/RUC nuevos |
+| `IDENTIDAD_MAX_CONSULTAS_POR_HORA` | Límite de consultas por conexión (por defecto 10) | No |
+| `CLAVE_DEMO` | Contraseña del moderador y de las empresas de prueba | Sí, para entrar como moderador |
+| `BREVO_API_KEY` y `CORREO_REMITENTE` | Envío de correos (recuperar contraseña y avisos) | Para enviar correos |
+| `WHATSAPP_DEMO` | Número (9 dígitos) del botón de WhatsApp en las ofertas simuladas | No (sin él, no aparece el botón) |
+
+**Correo con Brevo:** crear una cuenta gratis en brevo.com (300 correos al día), verificar el correo remitente en
+*Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
+porque el plan gratis de Render bloquea los puertos de correo SMTP.
+
+## 3.0. Versión 6: moderación con IA, portada de bienvenida y sin datos de prueba
+
+- **Moderador con IA:** cuando un empleador publica o edita una oferta, primero se aplican reglas fijas (no cobrar al
+  postulante, no discriminar) y señales de riesgo (datos bancarios, multinivel, «desde casa sin experiencia», sueldos
+  irreales, enlaces sospechosos). Luego la IA (Claude Haiku, de Anthropic) evalúa claridad, coherencia, contenido
+  inapropiado y fraude, y responde **aprobar** (se publica al instante), **revisar** (queda *Pendiente* y se avisa a los
+  moderadores) o **rechazar** (el empleador ve el motivo). Si la IA aprueba pero hay señales de riesgo, va a revisión
+  humana. Sin `ANTHROPIC_API_KEY`, o si la IA no responde, **nada se aprueba solo**: queda pendiente.
+  El empleador ve el estado de cada oferta (Pendiente, Aprobada, Rechazada) en *Mis ofertas*. Código: `ofertas/moderacion_ia.py`.
+- **Portada:** solo bienvenida con la foto, el nombre y los dos accesos. Las ofertas, filtros y ubicaciones se ven
+  **solo después de ingresar**; un visitante que intenta abrirlas es enviado al ingreso con DNI.
+- **Postulante:** si indicó su distrito, las ofertas se ordenan por cercanía (su distrito, su provincia, su región)
+  y aparecen como «Cerca de ti». La página de cada oferta muestra los datos del empleador. El panel revisa cada minuto
+  si hay ofertas nuevas y las muestra sin recargar.
+- **Sin datos de prueba:** en cada despliegue, `python manage.py preparar_produccion` borra las ofertas, empresas y
+  postulantes de ejemplo y crea o actualiza la cuenta `moderador` con la contraseña de `CLAVE_MODERADOR`.
+  (Para practicar en tu computadora, `python manage.py cargar_ejemplos` sigue disponible.)
+
+Variables nuevas en Render: `ANTHROPIC_API_KEY` (clave de console.anthropic.com; se paga por uso) y `CLAVE_MODERADOR`.
+
+## 3.2. Funciones agregadas en la versión 5
+
+- **Recuperar contraseña (empleador):** en "Ingreso con cuenta" → "¿Olvidaste tu contraseña?". Llega un enlace al correo
+  que vale 2 horas. Si la cuenta no tiene correo o el envío no está activo, el moderador genera una **contraseña temporal**
+  en *Moderación → Empleadores* (después de confirmar por teléfono que es el titular). El empleador puede cambiarla en
+  "Mis ofertas → Cambiar contraseña". El correo ahora es obligatorio al crear una cuenta de empleador.
+- **Avisos:** en el menú "Avisos" (con contador) llegan: nuevo postulante, cambio de estado de la postulación, oferta
+  aprobada o rechazada, postulación retirada, corrección del moderador. Si el usuario tiene correo y Brevo está activo,
+  también llegan por correo.
+- **Retirar postulación:** en "Mis postulaciones". Se puede volver a postular mientras la oferta esté vigente.
+- **El moderador edita ofertas:** *Moderación → Todas las ofertas → Editar* (o el botón en la página de la oferta).
+  No cambia el estado, avisa al empleador y queda en la auditoría.
+- **Encuesta de satisfacción:** 4 preguntas (satisfacción, facilidad, recomendación y comentario). Aparece como invitación
+  en "Mis postulaciones" y "Mis ofertas", y en el pie de página. Los resultados alimentan el **indicador 11** en *Reportes*.
+- **Ofertas simuladas:** 46 ofertas ficticias en 15 regiones, con empresas inventadas y marcadas como «Simulada».
+  No llevan números de WhatsApp inventados (podrían ser de personas reales): el botón usa `WHATSAPP_DEMO`.
 
 ## 4.0. Origen de las ofertas
 
@@ -178,7 +233,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 54 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 77 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 

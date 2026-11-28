@@ -1,107 +1,45 @@
 {% extends "base.html" %}
-{% load static imagenes %}
+{% load static %}
 {% block titulo %}TRABAJA + · Encuentra trabajo en el Perú{% endblock %}
+{% block clase_main %}main-portada{% endblock %}
 {% block contenido %}
-<section class="portada-principal">
-  <div>
-    <p class="marca-grande" aria-label="TRABAJA +">TRABAJA<span>+</span></p>
-    <h1>Bienvenido a la plataforma de empleo del Perú</h1>
-    <p class="frase">Tu próxima oportunidad está aquí. Encuentra en un solo lugar los empleos y prácticas de todas las regiones del país que hoy están dispersos en redes sociales, portales de empleo y avisos en la calle, revisados para que postules con confianza.</p>
+<section class="hero">
+  <picture class="hero-foto">
+    <source media="(max-width: 760px)" srcset="{% static 'img/portada-movil.jpg' %}">
+    <img src="{% static 'img/portada.jpg' %}" width="1600" height="900"
+         alt="Jóvenes profesionales peruanos: un obrero de construcción, una enfermera y un abogado, con una ciudad andina al fondo">
+  </picture>
+  <div class="hero-contenido">
+    <div class="hero-panel">
+      <p class="marca-grande" aria-label="TRABAJA +">TRABAJA<span>+</span></p>
+      <h1>Bienvenido a la plataforma de empleo del Perú</h1>
+      <p class="frase">Tu próxima oportunidad está aquí. Ofertas de trabajo revisadas, de todas las regiones del país, en un solo lugar.</p>
 
-    {% if user.is_authenticated %}
-      <div class="continuar">
-        <span>Hola, <b>{{ user.first_name|default:user }}</b>. Ya ingresaste.</span>
-        {% if user.es_empleador %}<a class="boton chico" href="{% url 'ofertas:panel_empleador' %}">Ir a mis ofertas</a>
-        {% elif user.es_moderador %}<a class="boton chico" href="{% url 'gestion:panel' %}">Ir a moderación</a>
-        {% else %}<a class="boton chico" href="{% url 'ofertas:lista' %}">Ver ofertas</a>{% endif %}
-      </div>
-    {% endif %}
-
-    <div class="accesos">
-      <a class="acceso postulante" href="{% url 'cuentas:ingreso_dni' %}">
-        <span class="icono">{% include "iconos/dni.html" %}</span>
-        <span class="tipo">Postulante</span>
-        <b>Ingreso con DNI</b>
-        <small>Busco trabajo. Entro solo con mi DNI, sin crear cuenta ni contraseña.</small>
-      </a>
-      <a class="acceso empleador" href="{% url 'cuentas:ingresar_empleador' %}">
-        <span class="icono">{% include "iconos/maletin.html" %}</span>
-        <span class="tipo">Empleador</span>
-        <b>Ingreso con cuenta</b>
-        <small>Publico ofertas y gestiono mis convocatorias con mi RUC o DNI y contraseña.</small>
-      </a>
-    </div>
-    <div class="debajo-accesos">
-      <a href="{% url 'ofertas:lista' %}">Ver las {{ total_vigentes }} ofertas sin ingresar →</a>
-      <span>¿Empleador nuevo? <a href="{% url 'cuentas:registro_empleador' %}">Crea tu cuenta</a></span>
-    </div>
-  </div>
-  {% foto "portada-obrero" as f1 %}{% foto "portada-abogado" as f2 %}{% foto "portada-enfermera" as f3 %}
-  {% if f1 and f2 and f3 %}
-  <div class="ilustracion-caja collage">
-    <figure class="c1"><img src="{% static f1 %}" alt="Obrero de construcción con casco de seguridad" width="400" height="560"><figcaption>Construcción</figcaption></figure>
-    <figure class="c2"><img src="{% static f2 %}" alt="Abogado en su lugar de trabajo" width="400" height="560"><figcaption>Derecho</figcaption></figure>
-    <figure class="c3"><img src="{% static f3 %}" alt="Enfermera con uniforme de salud" width="400" height="560"><figcaption>Salud</figcaption></figure>
-  </div>
-  {% else %}
-  <div class="ilustracion-caja">{% include "_ilustracion_portada.html" %}</div>
-  {% endif %}
-</section>
-
-<section class="cifras-portada" aria-label="TRABAJA + en números">
-  <div><b>{{ total_vigentes }}</b><span>ofertas vigentes</span></div>
-  <div><b>{{ total_regiones }}</b><span>regiones con ofertas</span></div>
-  <div><b>{{ total_empleadores }}</b><span>empleadores verificados</span></div>
-  <div><b>100 %</b><span>ofertas revisadas por un moderador</span></div>
-</section>
-
-<section class="seccion">
-  <h2>¿Cómo funciona?</h2>
-  <div class="como-funciona">
-    <div class="pasos-columna">
-      <h3><span class="punto rojo"></span>Si buscas trabajo</h3>
-      <ol>
-        <li><b>Ingresa con tu DNI.</b> Validamos tus datos con RENIEC; no necesitas contraseña.</li>
-        <li><b>Completa tu perfil una vez.</b> Se genera tu CV listo para descargar.</li>
-        <li><b>Postula con un clic</b> y sigue el estado de cada postulación.</li>
-      </ol>
-    </div>
-    <div class="pasos-columna">
-      <h3><span class="punto azul"></span>Si ofreces trabajo</h3>
-      <ol>
-        <li><b>Crea tu cuenta</b> con tu RUC o DNI; los datos salen de SUNAT o RENIEC.</li>
-        <li><b>Publica tu oferta</b> gratis; un moderador la revisa el mismo día.</li>
-        <li><b>Recibe postulantes</b> con su CV y contáctalos por WhatsApp.</li>
-      </ol>
+      {% if user.is_authenticated %}
+        <div class="continuar">
+          <span>Hola, <b>{{ user.first_name|default:user }}</b>.</span>
+          {% if user.es_empleador %}<a class="boton" style="background:var(--azul)" href="{% url 'ofertas:panel_empleador' %}">Ir a mi panel</a>
+          {% elif user.es_moderador %}<a class="boton" style="background:var(--azul)" href="{% url 'gestion:panel' %}">Ir a moderación</a>
+          {% else %}<a class="boton" href="{% url 'ofertas:lista' %}">Ver ofertas de trabajo</a>{% endif %}
+        </div>
+      {% else %}
+        <div class="accesos">
+          <a class="acceso postulante" href="{% url 'cuentas:ingreso_dni' %}">
+            <span class="icono">{% include "iconos/dni.html" %}</span>
+            <span class="tipo">Postulante</span>
+            <b>Ingreso con DNI</b>
+            <small>Busco trabajo. Sin crear cuenta ni contraseña.</small>
+          </a>
+          <a class="acceso empleador" href="{% url 'cuentas:ingresar_empleador' %}">
+            <span class="icono">{% include "iconos/maletin.html" %}</span>
+            <span class="tipo">Empleador</span>
+            <b>Ingreso con cuenta</b>
+            <small>Publico ofertas con mi RUC o DNI.</small>
+          </a>
+        </div>
+        <p class="debajo-accesos">¿Empleador nuevo? <a href="{% url 'cuentas:registro_empleador' %}">Crea tu cuenta gratis</a></p>
+      {% endif %}
     </div>
   </div>
-</section>
-
-<section class="seccion">
-  <div class="titulo-seccion"><h2>Explora por rubro</h2><a href="{% url 'ofertas:lista' %}">Ver todas las ofertas →</a></div>
-  <div class="rubros-grid">
-    {% for clave, nombre, icono, n in rubros %}
-      <a class="rubro" href="{% url 'ofertas:lista' %}?rubro={{ clave }}">
-        <span class="icono-rubro" aria-hidden="true">{{ icono }}</span>
-        <span class="nombre-rubro">{{ nombre }}</span>
-        <span class="n-rubro">{{ n }} oferta{{ n|pluralize }}</span>
-      </a>
-    {% endfor %}
-  </div>
-</section>
-
-{% if recientes %}
-<section class="seccion">
-  <div class="titulo-seccion"><h2>Ofertas recientes</h2><a href="{% url 'ofertas:lista' %}">Ver más →</a></div>
-  <div class="rejilla">{% for o in recientes %}{% include "_tarjeta_oferta.html" %}{% endfor %}</div>
-</section>
-{% endif %}
-
-<section class="banda-cta">
-  <div>
-    <h2>¿Tienes un negocio y necesitas personal?</h2>
-    <p>Publica tus ofertas gratis y llega a jóvenes de todo el Perú.</p>
-  </div>
-  <a class="boton blanco" href="{% url 'cuentas:registro_empleador' %}">Crear cuenta de empleador</a>
 </section>
 {% endblock %}

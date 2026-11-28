@@ -1,4 +1,8 @@
-<p class="contador">{{ pagina.paginator.count }} oferta{{ pagina.paginator.count|pluralize }} encontrada{{ pagina.paginator.count|pluralize }}</p>
+<p class="contador" data-total="{{ pagina.paginator.count }}" data-primera="{{ pagina.object_list.0.pk|default:'' }}">
+  {{ pagina.paginator.count }} oferta{{ pagina.paginator.count|pluralize }} encontrada{{ pagina.paginator.count|pluralize }}
+  {% if mi_distrito %}<span class="pista-cercania">· primero las más cercanas a {{ mi_distrito }}</span>
+  {% elif es_postulante %}<span class="pista-cercania">· <a href="{% url 'cuentas:perfil' %}">agrega tu distrito</a> para ver primero las ofertas cercanas</span>{% endif %}
+</p>
 <div class="rejilla">
   {% for o in pagina %}{% include "_tarjeta_oferta.html" %}{% empty %}
     <div class="tarjeta vacio sin-resultados">

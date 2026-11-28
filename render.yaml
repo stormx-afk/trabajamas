@@ -26,3 +26,15 @@ services:
       # Consulta RENIEC/SUNAT: el token se escribe en el panel de Render (Environment), nunca en el código
       - key: DECOLECTA_TOKEN
         sync: false
+      # Contraseña de la cuenta "moderador"
+      - key: CLAVE_MODERADOR
+        sync: false
+      # Revisión automática de ofertas con IA (Claude)
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Correo (Brevo): recuperar contraseña y avisos por correo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: CORREO_REMITENTE
+        sync: false
+

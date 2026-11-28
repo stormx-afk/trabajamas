@@ -11,6 +11,7 @@
   <meta property="og:type" content="website">
   <title>{% block titulo %}TRABAJA + · Empleo en el Perú{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
+  {% block cabeza %}{% endblock %}
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body data-url-ubigeo="{% url 'ofertas:ubigeo' 'NIVEL' %}">
@@ -45,7 +46,7 @@
   </div>
 </header>
 
-<main class="contenedor">
+<main class="contenedor {% block clase_main %}{% endblock %}">
   {% if messages %}
     <ul class="mensajes" role="status">
       {% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}
@@ -78,7 +79,7 @@
     </div>
   </div>
   <div class="contenedor pie-final">
-    TRABAJA + · Prototipo académico — Sistemas Administrativos I, UNA Puno, 2026. Las ofertas marcadas como «Simulada» son ficticias y sirven para la demostración.
+    TRABAJA + · Proyecto académico — Sistemas Administrativos I, UNA Puno, 2026.
     Nunca pagues para postular a un empleo.
   </div>
 </footer>

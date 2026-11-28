@@ -45,7 +45,7 @@ def _ubigeo_a_distrito(codigo):
 def registro_empleador(request):
     """Paso 1: tipo y número de documento -> consulta a SUNAT (RUC) o RENIEC (DNI) -> revisión de datos."""
     if request.user.is_authenticated:
-        return redirect("inicio")
+        return redirect("portada")
     datos = request.session.get("empleador_validado")
     if request.method == "POST" and request.POST.get("accion") == "otro":
         request.session.pop("empleador_validado", None)
@@ -147,7 +147,8 @@ def ingreso_dni(request):
         except identidad.ErrorConsulta as e:
             form.add_error(None, e.mensaje)
         else:
-            request.session["dni_validado"] = {"dni": dni, "nombres": p.nombres, "apellidos": p.apellidos}
+            request.session["dni_validado"] = {"dni": dni, "nombres": p.nombres, "apellidos": p.apellidos,
+                                               "next": request.GET.get("next", "")}
             registrar(None, "Consultó DNI de postulante", f"DNI {dni}")
             return redirect("cuentas:confirmar_dni")
     return render(request, "cuentas/ingreso_dni.html", {"form": form})
@@ -176,6 +177,9 @@ def confirmar_dni(request):
         request.session.pop("dni_validado", None)
         login(request, usuario, backend=BACKEND)
         messages.success(request, f"¡Bienvenido, {usuario.first_name}! Completa tu perfil para postular.")
+        siguiente = datos.get("next", "")
+        if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
+            return redirect(siguiente)
         return redirect("ofertas:lista")
     return render(request, "cuentas/confirmar_dni.html", {"form": form, "datos": datos})
 
@@ -183,7 +187,7 @@ def confirmar_dni(request):
 def registro(request):
     """Registro alternativo de postulantes con correo o WhatsApp y contraseña."""
     if request.user.is_authenticated:
-        return redirect("inicio")
+        return redirect("portada")
     if request.GET.get("rol") == "empleador":
         return redirect("cuentas:registro_empleador")
     form = RegistroForm(request.POST or None)
@@ -228,7 +232,7 @@ def cv(request, usuario_id=None):
                 joven_id=usuario_id, oferta__empresa=request.user.empresa).exists()
             if not postulo:
                 messages.error(request, "Solo puedes ver el CV de quienes postularon a tus ofertas.")
-                return redirect("inicio")
+                return redirect("portada")
     return render(request, "cuentas/cv.html", {"perfil": perfil, "u": perfil.usuario, "es_propio": es_propio})
 
 

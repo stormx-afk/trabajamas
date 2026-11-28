@@ -18,7 +18,11 @@
   <tbody>
   {% for o in ofertas %}
     <tr>
-      <td><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a>{% if o.motivo_rechazo and o.estado == "rechazada" %}<div class="ayuda" style="color:#b3261e;font-size:.82rem">Motivo: {{ o.motivo_rechazo }}</div>{% endif %}</td>
+      <td><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a>
+        {% if o.estado == "rechazada" and o.motivo_rechazo %}<div class="nota-ia rechazo">Motivo del rechazo: {{ o.motivo_rechazo }}</div>
+        {% elif o.estado == "revision" %}<div class="nota-ia">En revisión por un moderador.{% for m in o.lista_ia_motivos %} {{ m }}{% endfor %}</div>
+        {% elif o.estado == "publicada" and o.ia_decision == "aprobar" %}<div class="nota-ia ok">Aprobada automáticamente{% if o.ia_revisada_en %} el {{ o.ia_revisada_en|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}
+      </td>
       <td><span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span></td>
       <td>{{ o.fecha_vencimiento|date:"d/m/Y" }}</td>
       <td><a href="{% url 'ofertas:postulantes' o.pk %}">{{ o.n_post }}</a>{% if o.n_nuevas %} <span class="estado estado-entrevista">{{ o.n_nuevas }} nueva{{ o.n_nuevas|pluralize }}</span>{% endif %}</td>

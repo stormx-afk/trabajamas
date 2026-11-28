@@ -94,6 +94,33 @@ document.addEventListener("DOMContentLoaded", function () {
         .catch(function () { filtros.submit(); });
     };
     filtros.addEventListener("filtrar", actualizar);
+
+    // Cada 60 segundos se revisa si hay ofertas nuevas, sin que el usuario tenga que recargar
+    setInterval(function () {
+      if (document.hidden || document.activeElement && document.activeElement.form === filtros) return;
+      var antes = resultados.querySelector(".contador");
+      var params = new URLSearchParams();
+      new FormData(filtros).forEach(function (v, k) { if (v) params.append(k, v); });
+      fetch("?" + params.toString(), { headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          var tmp = document.createElement("div"); tmp.innerHTML = html;
+          var despues = tmp.querySelector(".contador");
+          if (!antes || !despues) return;
+          var nuevas = parseInt(despues.dataset.total, 10) - parseInt(antes.dataset.total, 10);
+          if (despues.dataset.primera !== antes.dataset.primera || nuevas !== 0) {
+            resultados.innerHTML = html;
+            if (nuevas > 0) avisar(nuevas === 1 ? "Se publicó 1 oferta nueva" : "Se publicaron " + nuevas + " ofertas nuevas");
+          }
+        }).catch(function () {});
+    }, 60000);
+
+    function avisar(texto) {
+      var t = document.createElement("div");
+      t.className = "toast"; t.setAttribute("role", "status"); t.textContent = texto;
+      document.body.appendChild(t);
+      setTimeout(function () { t.remove(); }, 5000);
+    }
     filtros.querySelectorAll("select:not([data-ubigeo=departamento]):not([data-ubigeo=provincia])").forEach(function (s) {
       s.addEventListener("change", actualizar);
     });

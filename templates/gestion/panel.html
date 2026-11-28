@@ -15,6 +15,8 @@
       {% if o.verificada %}<span class="etiqueta verificada">✓ Empresa verificada</span>{% else %}<span class="etiqueta externa">Empresa sin verificar</span>{% endif %}
     </div>
     <p style="margin:8px 0">{{ o.descripcion|truncatewords:40 }}</p>
+    {% if o.ia_decision %}<div class="nota-ia">Revisión automática: <b>{{ o.ia_decision }}</b>{% if o.ia_riesgo is not None %} · riesgo {{ o.ia_riesgo }}/100{% endif %}
+      {% if o.lista_ia_motivos %}<ul>{% for m in o.lista_ia_motivos %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
     <div class="acciones">
       <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}">{% csrf_token %}
         <input type="hidden" name="accion" value="aprobar"><button class="boton verde chico" type="submit">Aprobar y publicar</button></form>

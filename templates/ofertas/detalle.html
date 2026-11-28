@@ -27,21 +27,33 @@
     <h2>Descripción</h2>
     <p>{{ oferta.descripcion|linebreaksbr }}</p>
     {% if oferta.requisitos %}<h2>Requisitos</h2><p>{{ oferta.requisitos|linebreaksbr }}</p>{% endif %}
+    <section class="origen" aria-labelledby="titulo-empresa">
+      <h2 id="titulo-empresa">Sobre el empleador</h2>
+      <dl class="datos-oficiales">
+        <div><dt>Empleador</dt><dd>{{ oferta.empleador }}</dd></div>
+        {% if oferta.empresa %}
+          {% if oferta.empresa.razon_social and oferta.empresa.razon_social != oferta.empresa.nombre %}<div><dt>Razón social</dt><dd>{{ oferta.empresa.razon_social }}</dd></div>{% endif %}
+          <div><dt>{% if oferta.empresa.tipo_persona == "empresa" %}RUC{% else %}Tipo{% endif %}</dt><dd>{% if oferta.empresa.tipo_persona == "empresa" %}{{ oferta.empresa.ruc }}{% else %}Persona natural con negocio{% endif %}</dd></div>
+          <div><dt>Rubro</dt><dd>{{ oferta.empresa.get_rubro_display }}</dd></div>
+          {% if oferta.empresa.distrito %}<div><dt>Ubicación</dt><dd>{{ oferta.empresa.distrito }}, {{ oferta.empresa.distrito.provincia }} – {{ oferta.empresa.distrito.provincia.departamento }}</dd></div>{% endif %}
+          {% if oferta.empresa.direccion %}<div><dt>Dirección</dt><dd>{{ oferta.empresa.direccion }}</dd></div>{% endif %}
+          <div><dt>Verificación</dt><dd>{% if oferta.empresa.validada_en %}✓ Datos validados con {% if oferta.empresa.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}{% else %}Pendiente{% endif %}{% if oferta.empresa.verificada %} · verificado por un moderador{% endif %}</dd></div>
+        {% endif %}
+      </dl>
+    </section>
+
     <section class="origen" aria-labelledby="titulo-origen">
       <h2 id="titulo-origen">Origen de la oferta</h2>
       <dl class="datos-oficiales">
         {% if oferta.fuente == "plataforma" %}
           <div><dt>Publicada por</dt><dd>{{ oferta.empleador }}, directamente en TRABAJA +</dd></div>
-          {% if oferta.empresa.validada_en %}
-          <div><dt>Empleador</dt><dd>{% if oferta.empresa.tipo_persona == "empresa" %}RUC {{ oferta.empresa.ruc }} validado con SUNAT{% else %}DNI validado con RENIEC{% endif %}{% if oferta.empresa.estado_sunat %} ({{ oferta.empresa.estado_sunat }}){% endif %}</dd></div>
-          {% endif %}
           <div><dt>Publicada el</dt><dd>{{ oferta.creada|date:"d/m/Y" }}</dd></div>
         {% else %}
           <div><dt>Tomada de</dt><dd>{{ oferta.get_fuente_display }}{% if oferta.fuente_detalle %} — {{ oferta.fuente_detalle }}{% endif %}</dd></div>
           {% if oferta.fecha_publicacion_original %}<div><dt>Publicada allí el</dt><dd>{{ oferta.fecha_publicacion_original|date:"d/m/Y" }}</dd></div>{% endif %}
           {% if oferta.enlace_fuente %}<div><dt>Publicación original</dt><dd><a href="{{ oferta.enlace_fuente }}" rel="noopener nofollow" target="_blank">Ver en {{ oferta.get_fuente_display }} ↗</a></dd></div>{% endif %}
         {% endif %}
-        {% if oferta.fecha_revision %}<div><dt>Revisada por moderador</dt><dd>{{ oferta.fecha_revision|date:"d/m/Y" }}</dd></div>{% endif %}
+        {% if oferta.fecha_revision %}<div><dt>Revisada</dt><dd>{{ oferta.fecha_revision|date:"d/m/Y" }} · {% if oferta.revisado_por %}por un moderador{% else %}revisión automática con IA{% endif %}</dd></div>{% endif %}
       </dl>
       {% if oferta.fuente != "plataforma" %}
         <p class="fuente-dato">El empleador no publicó esta oferta en TRABAJA +: la recopiló un moderador. Antes de postular, confirma los datos directamente con el empleador.</p>
