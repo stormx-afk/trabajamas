@@ -13,10 +13,9 @@
       <span>Filtros{% if hay_filtros %} (activos){% endif %}</span><span aria-hidden="true">▾</span></button>
     <div class="cuerpo-filtros">
     <div class="campo"><label for="id_q">{{ form.q.label }}</label>{{ form.q }}</div>
-    <div class="campo"><label for="id_ciudad">Ciudad</label>{{ form.ciudad }}</div>
     <div class="campo"><label for="id_confirmacion">Estado de la oferta</label>{{ form.confirmacion }}</div>
     <fieldset class="grupo-filtro">
-      <legend>Otra ubicación del Perú</legend>
+      <legend>Ubicación</legend>
       <div class="campo"><label for="id_departamento">Región o departamento</label>{{ form.departamento }}</div>
       <div class="campo"><label for="id_provincia">Provincia</label>{{ form.provincia }}</div>
       <div class="campo"><label for="id_distrito">Distrito</label>{{ form.distrito }}</div>

@@ -108,15 +108,6 @@ NIVELES_ESTUDIO = [
     ("titulado", "Titulado o colegiado"),
 ]
 
-# Ciudades destacadas para la demostración (filtro rápido). Valor: código de provincia INEI.
-CIUDADES = [
-    ("2101", "Puno"),
-    ("2111", "Juliaca"),
-    ("0401", "Arequipa"),
-    ("0801", "Cusco"),
-    ("1501", "Lima"),
-]
-
 # Rangos de salario mensual para el filtro (S/)
 RANGOS_SALARIO = [
     ("0-1130", "Hasta S/ 1,130"),

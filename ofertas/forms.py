@@ -54,13 +54,12 @@ def configurar_ubigeo(form, distrito_inicial=None, requerido=True):
     form.order_fields(orden[:i] + ["departamento", "provincia"] + orden[i:])
 
 
-from .catalogos import CIUDADES, NIVELES_ESTUDIO, RANGOS_SALARIO
+from .catalogos import NIVELES_ESTUDIO, RANGOS_SALARIO
 
 
 class FiltroForm(UbigeoMixin, forms.Form):
     q = forms.CharField(label="Puesto o palabra clave", required=False,
                         widget=forms.TextInput(attrs={"placeholder": "Ej.: mesero, contador, ventas", "type": "search"}))
-    ciudad = forms.ChoiceField(label="Ciudad", required=False, choices=[("", "Todas las ciudades")] + CIUDADES)
     salario = forms.ChoiceField(label="Salario mensual", required=False, choices=[("", "Cualquier salario")] + RANGOS_SALARIO)
     nivel_estudios = forms.ChoiceField(label="Nivel de estudios", required=False,
                                        choices=[("", "Cualquier nivel")] + NIVELES_ESTUDIO)

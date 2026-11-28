@@ -59,8 +59,9 @@ def inicio(request):
 
 
 def inicio_postulante(request):
-    """Página principal del postulante: bienvenida, buscador, últimas, recomendadas, ciudades y categorías."""
-    from .catalogos import CIUDADES
+    """Página principal del postulante: bienvenida, buscador, últimas, recomendadas, regiones y categorías.
+    La ubicación se maneja solo por región > provincia > distrito."""
+    from .models import Departamento
     u = request.user
     perfil = getattr(u, "perfil", None)
     vigentes = Oferta.objects.visibles().select_related("empresa", "distrito__provincia__departamento") \
@@ -79,8 +80,13 @@ def inicio_postulante(request):
     motivo = "Según tu ubicación y las categorías a las que postulaste" if recomendadas else "Vencen pronto: postula a tiempo"
     if len(recomendadas) < 3:
         recomendadas += list(base.exclude(pk__in=[o.pk for o in recomendadas]).order_by("fecha_vencimiento")[:3 - len(recomendadas)])
-    conteo = dict(vigentes.values_list("distrito__provincia_id").annotate(n=Count("id")).values_list("distrito__provincia_id", "n"))
-    ciudades = [(cod, nombre, conteo.get(cod, 0)) for cod, nombre in CIUDADES]
+    conteo = dict(vigentes.values_list("distrito__provincia__departamento_id").annotate(n=Count("id"))
+                  .values_list("distrito__provincia__departamento_id", "n"))
+    nombres_dep = dict(Departamento.objects.values_list("codigo", "nombre"))
+    from .models import nombre_legible
+    regiones = sorted(((cod, nombre_legible(nombres_dep.get(cod, cod)), n) for cod, n in conteo.items() if cod),
+                      key=lambda r: (-r[2], r[1]))
+    todas_regiones = [(c, nombre_legible(n)) for c, n in Departamento.objects.values_list("codigo", "nombre")]
     nombres_rubro = dict(RUBROS)
     categorias = [(r, nombres_rubro.get(r, r), n, ICONOS_RUBRO.get(r, "✨")) for r, n in
                   vigentes.values_list("rubro").annotate(n=Count("id")).order_by("-n").values_list("rubro", "n")]
@@ -89,7 +95,8 @@ def inicio_postulante(request):
                "entrevistas": posts.filter(estado="entrevista").count(),
                "aceptadas": posts.filter(estado="seleccionada").count()}
     return render(request, "ofertas/inicio_postulante.html", {
-        "ultimas": ultimas, "recomendadas": recomendadas, "motivo_recomendadas": motivo, "ciudades": ciudades,
+        "ultimas": ultimas, "recomendadas": recomendadas, "motivo_recomendadas": motivo, "regiones": regiones,
+        "todas_regiones": todas_regiones,
         "categorias": categorias, "resumen": resumen, "filtro": FiltroForm(), "total": vigentes.count(),
         "proxima_entrevista": posts.filter(estado="entrevista", entrevista_fecha__gte=timezone.localdate())
                                    .select_related("oferta").order_by("entrevista_fecha").first()})
@@ -124,8 +131,6 @@ def _lista(request):
             ofertas = ofertas.filter(Q(titulo__icontains=d["q"]) | Q(descripcion__icontains=d["q"])
                                      | Q(requisitos__icontains=d["q"]) | Q(empresa__nombre__icontains=d["q"])
                                      | Q(nombre_empleador__icontains=d["q"]))
-        if d.get("ciudad"):
-            ofertas = ofertas.filter(distrito__provincia_id=d["ciudad"])
         if d.get("salario"):
             minimo, _, maximo = d["salario"].partition("-")
             ofertas = ofertas.filter(sueldo_monto__gte=int(minimo or 0))

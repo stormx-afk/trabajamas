@@ -1287,7 +1287,7 @@ class AprobacionModeradorTest(TestCase):
         self.assertIsNotNone(o.fecha_revision)
         self.assertEqual(self.client.get(reverse("gestion:panel")).context["est"]["rechazadas"], 1)
         self.client.force_login(self.joven)
-        self.assertNotContains(self.client.get(reverse("ofertas:lista"), {"ciudad": "2101"}), "Recepcionista de hotel")
+        self.assertNotContains(self.client.get(reverse("ofertas:lista"), {"departamento": "21", "provincia": "2101"}), "Recepcionista de hotel")
         self.client.post(reverse("ofertas:postular", args=[o.pk]), DATOS_POSTULAR)
         self.assertFalse(Postulacion.objects.filter(oferta=o).exists())
 
@@ -1372,3 +1372,32 @@ class AprobacionModeradorTest(TestCase):
         self.client.force_login(p.oferta.empresa.usuario)
         doc = self.client.get(reverse("cuentas:ver_documento", args=[p.cv.pk]))
         self.assertEqual(doc["Content-Type"], "application/pdf")
+
+
+
+@override_settings(MODO_DEMO=True, ANTHROPIC_API_KEY="")
+class UbicacionSoloRegionProvinciaDistritoTest(TestCase):
+    def setUp(self):
+        with mock.patch.dict(_os.environ, {"CLAVE_DEMO": "x-demo-123"}):
+            call_command("cargar_demo", stdout=io.StringIO())
+        self.client.force_login(Usuario.objects.get(documento="00000001"))
+
+    def total(self, **params):
+        return self.client.get(reverse("ofertas:lista"), params).context["pagina"].paginator.count
+
+    def test_filtros_de_ubicacion(self):
+        r = self.client.get(reverse("ofertas:lista"))
+        self.assertNotContains(r, 'name="ciudad"')
+        self.assertContains(r, 'name="departamento"')
+        visibles = Oferta.objects.visibles()
+        self.assertEqual(self.total(departamento="21"), visibles.filter(distrito__provincia__departamento_id="21").count())
+        self.assertEqual(self.total(departamento="21"), 6)
+        self.assertEqual(self.total(departamento="21", provincia="2111"), 2)
+        self.assertEqual(self.total(departamento="21", provincia="2101", distrito="210101"), 2)
+        self.assertEqual(self.total(departamento="15"), 12)
+
+    def test_inicio_muestra_empleos_por_region(self):
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Empleos por región")
+        self.assertContains(r, "?departamento=21")
+        self.assertNotContains(r, "?ciudad=")

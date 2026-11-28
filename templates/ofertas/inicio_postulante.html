@@ -9,9 +9,9 @@
       <label class="campo-icono">{% include "iconos/lupa.html" %}
         <span class="visualmente-oculto">Puesto o palabra clave</span>
         <input type="search" name="q" placeholder="Puesto o palabra clave: mesero, contador…"></label>
-      <select name="ciudad" aria-label="Ciudad">
-        <option value="">Todas las ciudades</option>
-        {% for cod, nombre, n in ciudades %}<option value="{{ cod }}">{{ nombre }}</option>{% endfor %}
+      <select name="departamento" aria-label="Región">
+        <option value="">Todas las regiones</option>
+        {% for cod, nombre in todas_regiones %}<option value="{{ cod }}">{{ nombre }}</option>{% endfor %}
       </select>
       <button class="boton" type="submit">Buscar</button>
     </form>
@@ -31,10 +31,10 @@
 </a>
 {% endif %}
 
-<h2 class="titulo-bloque">Empleos por ciudad</h2>
+<h2 class="titulo-bloque">Empleos por región</h2>
 <div class="ciudades">
-  {% for cod, nombre, n in ciudades %}
-    <a class="ciudad" href="{% url 'ofertas:lista' %}?ciudad={{ cod }}">
+  {% for cod, nombre, n in regiones %}
+    <a class="ciudad" href="{% url 'ofertas:lista' %}?departamento={{ cod }}">
       {% include "iconos/ubicacion.html" %}<b>{{ nombre }}</b><span>{{ n }} empleo{{ n|pluralize }}</span></a>
   {% endfor %}
   <a class="ciudad otra" href="{% url 'ofertas:lista' %}">{% include "iconos/lupa.html" %}<b>Todo el Perú</b><span>{{ total }} empleos</span></a>
