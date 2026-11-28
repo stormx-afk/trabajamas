@@ -144,6 +144,30 @@ class Oferta(models.Model):
         return bool(self.empresa and self.empresa.verificada)
 
     @property
+    def iniciales(self):
+        palabras = [p for p in self.empleador.replace("(", " ").split() if p[:1].isalpha()]
+        return "".join(p[0] for p in palabras[:2]).upper() or "T+"
+
+    @property
+    def color_avatar(self):
+        colores = ["#1d3a6e", "#d62828", "#2a9d8f", "#e09f3e", "#6a4c93", "#277da1", "#9c6644", "#43aa8b"]
+        return colores[sum(map(ord, self.empleador)) % len(colores)]
+
+    @property
+    def dias_restantes(self):
+        return (self.fecha_vencimiento - timezone.localdate()).days
+
+    @property
+    def es_nueva(self):
+        return (timezone.now() - self.creada).days < 3
+
+    @property
+    def lugar_corto(self):
+        if self.distrito_id:
+            return f"{self.distrito}, {self.distrito.provincia.departamento}"
+        return self.lugar
+
+    @property
     def lugar(self):
         if self.distrito_id:
             d = self.distrito

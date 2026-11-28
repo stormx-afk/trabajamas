@@ -2,9 +2,13 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 
 from ofertas.catalogos import RUBROS
 from .models import Empresa, PerfilJoven, Usuario, validar_dni, validar_ruc, validar_whatsapp
+
+ACEPTO_LABEL = mark_safe('Acepto los <a href="/terminos-y-privacidad/" target="_blank">términos de uso y la política de privacidad</a> '
+                         "y autorizo el tratamiento de mis datos personales según la Ley N.° 29733.")
 
 
 class IngresarForm(AuthenticationForm):
@@ -23,9 +27,7 @@ class RegistroForm(forms.Form):
                                widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
     password1 = forms.CharField(label="Contraseña", widget=forms.PasswordInput, help_text="Mínimo 8 caracteres.")
     password2 = forms.CharField(label="Repite la contraseña", widget=forms.PasswordInput)
-    acepto = forms.BooleanField(
-        label="Acepto los términos de uso y autorizo el tratamiento de mis datos personales según la Ley N.° 29733.",
-    )
+    acepto = forms.BooleanField(label=ACEPTO_LABEL)
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()
@@ -98,8 +100,6 @@ class EmpresaForm(forms.ModelForm):
         model = Empresa
         fields = ["nombre", "ruc", "rubro", "distrito", "direccion", "contacto_nombre"]
 
-
-ACEPTO_LABEL = "Acepto los términos de uso y autorizo el tratamiento de mis datos personales según la Ley N.° 29733."
 
 
 class IngresoDNIForm(forms.Form):

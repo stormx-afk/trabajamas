@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Página no encontrada · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="pagina-error">
+  <p class="codigo">404</p>
+  <h1>No encontramos esta página</h1>
+  <p>Puede que la oferta ya no esté disponible o que el enlace esté mal escrito.</p>
+  <div class="acciones" style="justify-content:center">
+    <a class="boton" href="{% url 'ofertas:lista' %}">Ver ofertas</a>
+    <a class="boton secundario" href="{% url 'portada' %}">Ir al inicio</a>
+  </div>
+</div>
+{% endblock %}

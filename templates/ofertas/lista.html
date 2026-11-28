@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Ofertas de empleo · TRABAJA +{% endblock %}
 {% block contenido %}
-<h1>Panel de trabajos</h1>
+<div class="titulo-seccion"><h1 style="margin:0">Panel de trabajos</h1>
+  <label class="orden">Ordenar
+    <select name="orden" form="form-filtros" aria-label="Ordenar ofertas">
+      {% for v, n in form.fields.orden.choices %}<option value="{{ v }}" {% if form.orden.value == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select></label>
+</div>
 <div class="diseno-lista">
-  <form class="tarjeta filtros{% if hay_filtros %} abierto{% endif %}" method="get" role="search" data-filtros>
+  <form id="form-filtros" class="tarjeta filtros{% if hay_filtros %} abierto{% endif %}" method="get" role="search" data-filtros>
     <button type="button" class="boton secundario boton-filtros" aria-expanded="{% if hay_filtros %}true{% else %}false{% endif %}" data-abrir-filtros>
       <span>Filtros{% if hay_filtros %} (activos){% endif %}</span><span aria-hidden="true">▾</span></button>
     <div class="cuerpo-filtros">

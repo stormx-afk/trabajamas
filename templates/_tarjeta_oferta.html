@@ -1,16 +1,24 @@
 <a class="tarjeta oferta" href="{{ o.get_absolute_url }}">
-  <h3>{{ o.titulo }}</h3>
-  <div class="empleador">{{ o.empleador }}</div>
-  <div class="datos">
-    <span class="etiqueta lugar">📍 {{ o.lugar }}</span>
-    <span class="etiqueta">{{ o.get_rubro_display }}</span>
-    <span class="etiqueta">{{ o.get_jornada_display }}</span>
-    {% for t in o.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
-    {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
-    {% if o.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>
-    {% elif o.fuente != "plataforma" %}<span class="etiqueta externa">Vía {{ o.get_fuente_display }}</span>{% endif %}
-    {% if o.es_ejemplo %}<span class="etiqueta ejemplo">Ejemplo</span>{% endif %}
+  <div class="oferta-cabecera">
+    <span class="avatar" style="background:{{ o.color_avatar }}" aria-hidden="true">{{ o.iniciales }}</span>
+    <div class="oferta-titulos">
+      <h3>{{ o.titulo }}</h3>
+      <div class="empleador">{{ o.empleador }}{% if o.verificada %} <span class="check" title="Empleador verificado">✓</span>{% endif %}</div>
+    </div>
+    {% if o.es_nueva %}<span class="insignia nueva">Nueva</span>{% elif o.dias_restantes <= 5 %}<span class="insignia urgente">Vence pronto</span>{% endif %}
   </div>
-  {% if o.sueldo %}<div class="sueldo">{{ o.sueldo }}</div>{% endif %}
-  <div class="vence">Vence el {{ o.fecha_vencimiento|date:"d/m/Y" }}</div>
+  <ul class="oferta-meta">
+    <li>📍 {{ o.lugar_corto }}</li>
+    <li>🕒 {{ o.get_jornada_display }}</li>
+  </ul>
+  <div class="datos">
+    {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
+    {% for t in o.tipos_empleo.all|slice:":2" %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
+    <span class="etiqueta">{{ o.get_rubro_display }}</span>
+  </div>
+  <div class="oferta-pie">
+    <span class="sueldo">{{ o.sueldo|default:"Sueldo a tratar" }}</span>
+    <span class="vence">{% if o.dias_restantes == 0 %}Vence hoy{% elif o.dias_restantes == 1 %}Vence mañana{% else %}{{ o.dias_restantes }} días{% endif %}</span>
+  </div>
+  <div class="oferta-origen">{% if o.fuente == "plataforma" %}Publicada en TRABAJA +{% else %}Vía {{ o.get_fuente_display }}{% endif %}{% if o.es_ejemplo %} · Ejemplo{% endif %}</div>
 </a>

@@ -64,6 +64,8 @@ class FiltroForm(UbigeoMixin, forms.Form):
     tipo_empleo = forms.ChoiceField(label="Tipo de empleo", choices=[("", "Todos los tipos")] + TIPOS_EMPLEO, required=False)
     jornada = forms.ChoiceField(label="Jornada laboral", choices=[("", "Cualquier jornada")] + JORNADAS, required=False)
     tipo = forms.ChoiceField(label="Modalidad", choices=[("", "Empleo y prácticas")] + TIPOS_CONTRATO, required=False)
+    orden = forms.ChoiceField(label="Ordenar", required=False, choices=[
+        ("", "Más recientes"), ("vence", "Vencen pronto"), ("vacantes", "Más vacantes")])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -48,9 +48,60 @@
   {% endif %}
 </section>
 
-<section class="beneficios" aria-label="Beneficios">
-  <div class="beneficio"><h3>Todas las profesiones</h3><p>Construcción, oficinas, salud, turismo, comercio y más. Empleos y prácticas para todos.</p></div>
-  <div class="beneficio"><h3>Ofertas revisadas</h3><p>Cada oferta pasa por un moderador. Nunca pagues para postular a un empleo.</p></div>
-  <div class="beneficio"><h3>Desde tu celular</h3><p>Postula con un clic, descarga tu CV y sigue el estado de cada postulación.</p></div>
+<section class="cifras-portada" aria-label="TRABAJA + en números">
+  <div><b>{{ total_vigentes }}</b><span>ofertas vigentes</span></div>
+  <div><b>{{ total_regiones }}</b><span>regiones con ofertas</span></div>
+  <div><b>{{ total_empleadores }}</b><span>empleadores verificados</span></div>
+  <div><b>100 %</b><span>ofertas revisadas por un moderador</span></div>
+</section>
+
+<section class="seccion">
+  <h2>¿Cómo funciona?</h2>
+  <div class="como-funciona">
+    <div class="pasos-columna">
+      <h3><span class="punto rojo"></span>Si buscas trabajo</h3>
+      <ol>
+        <li><b>Ingresa con tu DNI.</b> Validamos tus datos con RENIEC; no necesitas contraseña.</li>
+        <li><b>Completa tu perfil una vez.</b> Se genera tu CV listo para descargar.</li>
+        <li><b>Postula con un clic</b> y sigue el estado de cada postulación.</li>
+      </ol>
+    </div>
+    <div class="pasos-columna">
+      <h3><span class="punto azul"></span>Si ofreces trabajo</h3>
+      <ol>
+        <li><b>Crea tu cuenta</b> con tu RUC o DNI; los datos salen de SUNAT o RENIEC.</li>
+        <li><b>Publica tu oferta</b> gratis; un moderador la revisa el mismo día.</li>
+        <li><b>Recibe postulantes</b> con su CV y contáctalos por WhatsApp.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="seccion">
+  <div class="titulo-seccion"><h2>Explora por rubro</h2><a href="{% url 'ofertas:lista' %}">Ver todas las ofertas →</a></div>
+  <div class="rubros-grid">
+    {% for clave, nombre, icono, n in rubros %}
+      <a class="rubro" href="{% url 'ofertas:lista' %}?rubro={{ clave }}">
+        <span class="icono-rubro" aria-hidden="true">{{ icono }}</span>
+        <span class="nombre-rubro">{{ nombre }}</span>
+        <span class="n-rubro">{{ n }} oferta{{ n|pluralize }}</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if recientes %}
+<section class="seccion">
+  <div class="titulo-seccion"><h2>Ofertas recientes</h2><a href="{% url 'ofertas:lista' %}">Ver más →</a></div>
+  <div class="rejilla">{% for o in recientes %}{% include "_tarjeta_oferta.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+
+<section class="banda-cta">
+  <div>
+    <h2>¿Tienes un negocio y necesitas personal?</h2>
+    <p>Publica tus ofertas gratis y llega a jóvenes de todo el Perú.</p>
+  </div>
+  <a class="boton blanco" href="{% url 'cuentas:registro_empleador' %}">Crear cuenta de empleador</a>
 </section>
 {% endblock %}

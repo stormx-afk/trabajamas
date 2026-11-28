@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="TRABAJA +: ofertas de empleo y prácticas de todo el Perú, reunidas y revisadas en un solo lugar.">
-  <meta name="theme-color" content="#1d3a6e">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <meta property="og:title" content="TRABAJA + · Empleo en el Perú">
+  <meta property="og:description" content="Ofertas de empleo y prácticas de todo el Perú, revisadas y en un solo lugar. Ingresa con tu DNI y postula desde tu celular.">
+  <meta property="og:type" content="website">
   <title>{% block titulo %}TRABAJA + · Empleo en el Perú{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>
@@ -50,9 +54,30 @@
 </main>
 
 <footer class="pie">
-  <div class="contenedor">
-    TRABAJA + · Prototipo académico — Sistemas Administrativos I, UNA Puno, 2026.
-    Las ofertas marcadas como «Ejemplo» son ficticias. Nunca pagues para postular a un empleo.
+  <div class="contenedor pie-columnas">
+    <div>
+      <a class="logo" href="{% url 'portada' %}">TRABAJA<span>+</span></a>
+      <p>Ofertas de empleo y prácticas de todo el Perú, revisadas y en un solo lugar.</p>
+    </div>
+    <div>
+      <h3>Postulantes</h3>
+      <a href="{% url 'cuentas:ingreso_dni' %}">Ingreso con DNI</a>
+      <a href="{% url 'ofertas:lista' %}">Buscar ofertas</a>
+    </div>
+    <div>
+      <h3>Empleadores</h3>
+      <a href="{% url 'cuentas:ingresar_empleador' %}">Ingreso con cuenta</a>
+      <a href="{% url 'cuentas:registro_empleador' %}">Crear cuenta</a>
+    </div>
+    <div>
+      <h3>Información</h3>
+      <a href="{% url 'terminos' %}">Términos y privacidad</a>
+      <a href="{% url 'terminos' %}#ofertas-falsas">Cómo reconocer ofertas falsas</a>
+    </div>
+  </div>
+  <div class="contenedor pie-final">
+    TRABAJA + · Prototipo académico — Sistemas Administrativos I, UNA Puno, 2026. Las ofertas marcadas como «Ejemplo» son ficticias.
+    Nunca pagues para postular a un empleo.
   </div>
 </footer>
 </body>

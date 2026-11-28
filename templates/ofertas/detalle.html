@@ -4,20 +4,25 @@
 <p><a href="{% url 'ofertas:lista' %}">← Volver a las ofertas</a></p>
 <div class="diseno-detalle">
   <article class="tarjeta">
-    <h1 style="margin-bottom:4px">{{ oferta.titulo }}</h1>
-    <div class="empleador" style="color:var(--suave);margin-bottom:10px">{{ oferta.empleador }}</div>
-    <div class="datos" style="margin-bottom:14px">
-      <span class="etiqueta lugar">📍 {{ oferta.lugar }}</span>
-      <span class="etiqueta">{{ oferta.get_rubro_display }}</span>
-      <span class="etiqueta">{{ oferta.get_jornada_display }}</span>
-      {% for t in oferta.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
-      <span class="etiqueta {% if oferta.es_practica %}practica{% endif %}">{{ oferta.get_tipo_contrato_display }}</span>
-      {% if oferta.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}
-      {% if oferta.es_ejemplo %}<span class="etiqueta ejemplo">Oferta de ejemplo (ficticia)</span>{% endif %}
+    <div class="detalle-cabecera">
+      <span class="avatar grande" style="background:{{ oferta.color_avatar }}" aria-hidden="true">{{ oferta.iniciales }}</span>
+      <div>
+        <h1>{{ oferta.titulo }}</h1>
+        <div class="empleador">{{ oferta.empleador }}{% if oferta.verificada %} <span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}</div>
+      </div>
     </div>
+    {% if oferta.es_ejemplo %}<p class="nota-ejemplo">Oferta de ejemplo (ficticia), creada para la demostración.</p>{% endif %}
     {% if not oferta.vigente %}<div class="aviso">Estado: <span class="estado estado-{{ oferta.estado }}">{{ oferta.get_estado_display }}</span>{% if oferta.motivo_rechazo %} — {{ oferta.motivo_rechazo }}{% endif %}</div>{% endif %}
-    {% if oferta.sueldo %}<p class="sueldo" style="font-size:1.15rem">{{ oferta.sueldo }}</p>{% endif %}
-    <p><b>Vacantes:</b> {{ oferta.vacantes }} · <b>Vence:</b> {{ oferta.fecha_vencimiento|date:"d/m/Y" }}</p>
+    <dl class="hechos">
+      <div><dt>Sueldo</dt><dd>{{ oferta.sueldo|default:"A tratar" }}</dd></div>
+      <div><dt>Lugar</dt><dd>{{ oferta.lugar }}</dd></div>
+      <div><dt>Jornada</dt><dd>{{ oferta.get_jornada_display }}</dd></div>
+      <div><dt>Tipo de empleo</dt><dd>{% for t in oferta.tipos_empleo.all %}{{ t }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd></div>
+      <div><dt>Modalidad</dt><dd>{{ oferta.get_tipo_contrato_display }}</dd></div>
+      <div><dt>Rubro</dt><dd>{{ oferta.get_rubro_display }}</dd></div>
+      <div><dt>Vacantes</dt><dd>{{ oferta.vacantes }}</dd></div>
+      <div><dt>Vence</dt><dd>{{ oferta.fecha_vencimiento|date:"d/m/Y" }}</dd></div>
+    </dl>
     {% if oferta.referencia %}<p><b>Dirección o referencia:</b> {{ oferta.referencia }}</p>{% endif %}
     <h2>Descripción</h2>
     <p>{{ oferta.descripcion|linebreaksbr }}</p>
