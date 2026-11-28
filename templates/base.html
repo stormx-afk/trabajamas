@@ -21,8 +21,9 @@
     <button class="menu-boton" aria-expanded="false" aria-controls="menu">Menú</button>
     <nav class="menu" id="menu" aria-label="Menú principal">
       {% if user.is_authenticated %}
+        <a href="{% url 'portada' %}">Inicio</a>
         {% if user.es_joven %}
-          <a href="{% url 'inicio' %}">Inicio</a>
+          <a href="{% url 'inicio' %}">Mi panel</a>
           <a href="{% url 'ofertas:lista' %}">Buscar empleos</a>
           <a href="{% url 'ofertas:mis_postulaciones' %}">Mis postulaciones</a>
           <a href="{% url 'ofertas:opiniones' %}">Opiniones</a>
@@ -33,7 +34,6 @@
           <a href="{% url 'cuentas:empresa' %}">Mi negocio</a>
           <a class="destacado azul" href="{% url 'ofertas:publicar' %}">+ Publicar empleo</a>
         {% else %}
-          <a href="{% url 'portada' %}">Inicio</a>
           <a href="{% url 'ofertas:lista' %}">Ofertas</a>
         {% endif %}
         <a href="{% url 'avisos' %}" class="enlace-avisos">Avisos{% if avisos_sin_leer %} <span class="contador-avisos" aria-label="{{ avisos_sin_leer }} sin leer">{{ avisos_sin_leer }}</span>{% endif %}</a>

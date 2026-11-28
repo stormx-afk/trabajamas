@@ -1,45 +1,71 @@
 {% extends "base.html" %}
-{% load static %}
-{% block titulo %}TRABAJA + · Encuentra trabajo en el Perú{% endblock %}
+{% load static privacidad %}
+{% block titulo %}TRABAJA + · Tu talento tiene nuevas oportunidades{% endblock %}
 {% block clase_main %}main-portada{% endblock %}
 {% block contenido %}
-<section class="hero">
-  <picture class="hero-foto">
-    <source media="(max-width: 760px)" srcset="{% static 'img/portada-movil.jpg' %}">
+<section class="hero2">
+  <picture class="hero2-foto">
+    <source media="(max-width: 860px)" srcset="{% static 'img/portada-movil.jpg' %}">
     <img src="{% static 'img/portada.jpg' %}" width="1600" height="900"
-         alt="Jóvenes profesionales peruanos: un obrero de construcción, una enfermera y un abogado, con una ciudad andina al fondo">
+         alt="Jóvenes profesionales y trabajadores del Perú: un obrero de construcción, una enfermera y un abogado">
   </picture>
-  <div class="hero-contenido">
-    <div class="hero-panel">
-      <p class="marca-grande" aria-label="TRABAJA +">TRABAJA<span>+</span></p>
-      <h1>Bienvenido a la plataforma de empleo del Perú</h1>
-      <p class="frase">Tu próxima oportunidad está aquí. Ofertas de trabajo revisadas, de todas las regiones del país, en un solo lugar.</p>
+  <div class="hero2-contenido">
+    <p class="marca-grande" aria-label="TRABAJA +">TRABAJA<span>+</span></p>
+    <h1 class="eslogan">Tu talento tiene <br>nuevas oportunidades</h1>
 
-      {% if user.is_authenticated %}
-        <div class="continuar">
-          <span>Hola, <b>{{ user.first_name|default:user }}</b>.</span>
-          {% if user.es_empleador %}<a class="boton" style="background:var(--azul)" href="{% url 'ofertas:panel_empleador' %}">Ir a mi panel</a>
-          {% elif user.es_moderador %}<a class="boton" style="background:var(--azul)" href="{% url 'gestion:panel' %}">Ir a moderación</a>
-          {% else %}<a class="boton" href="{% url 'ofertas:lista' %}">Ver ofertas de trabajo</a>{% endif %}
+    {% if user.is_authenticated %}
+      <div class="sesion-activa">
+        Sesión iniciada: <b>{% if user.es_joven %}{{ user|nombre_protegido }}{% else %}{{ user.first_name|default:user.username }}{% endif %}</b>
+        {% if user.es_empleador %}<a class="boton azul chico" href="{% url 'ofertas:panel_empleador' %}">Ir a mi panel</a>
+        {% elif user.es_moderador %}<a class="boton azul chico" href="{% url 'gestion:panel' %}">Ir a moderación</a>
+        {% else %}<a class="boton chico" href="{% url 'inicio' %}">Ir a mi panel</a>{% endif %}
+        <form method="post" action="{% url 'cuentas:salir' %}">{% csrf_token %}<button class="boton secundario chico" type="submit">Salir</button></form>
+      </div>
+    {% endif %}
+    <div class="paneles-acceso">
+      <section class="panel-acceso postulante" aria-labelledby="t-postulante">
+        <h2 id="t-postulante" class="panel-cabecera">{% include "iconos/persona.html" %} Postulante</h2>
+        <div class="panel-cuerpo">
+          <form method="post" action="{% url 'cuentas:ingreso_dni' %}" novalidate>{% csrf_token %}
+            <label class="campo-icono">
+              <span class="visualmente-oculto">Número de DNI</span>
+              {% include "iconos/dni.html" %}
+              <input type="text" name="dni" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="DNI (8 dígitos)" pattern="[0-9]{8}" required>
+            </label>
+            <button class="boton ancho" type="submit">{% include "iconos/entrar.html" %} Ingresar</button>
+          </form>
+          <p class="panel-nota">Solo tu DNI: sin contraseña, correo ni registro.<br>
+            Al ingresar aceptas los <a href="{% url 'terminos' %}">Términos y la Política de privacidad</a>.</p>
         </div>
-      {% else %}
-        <div class="accesos">
-          <a class="acceso postulante" href="{% url 'cuentas:ingreso_dni' %}">
-            <span class="icono">{% include "iconos/dni.html" %}</span>
-            <span class="tipo">Postulante</span>
-            <b>Ingreso con DNI</b>
-            <small>Busco trabajo. Sin crear cuenta ni contraseña.</small>
-          </a>
-          <a class="acceso empleador" href="{% url 'cuentas:ingresar_empleador' %}">
-            <span class="icono">{% include "iconos/maletin.html" %}</span>
-            <span class="tipo">Empleador</span>
-            <b>Ingreso con cuenta</b>
-            <small>Publico ofertas con mi RUC o DNI.</small>
-          </a>
+      </section>
+
+      <section class="panel-acceso empleador" aria-labelledby="t-empleador">
+        <h2 id="t-empleador" class="panel-cabecera">{% include "iconos/edificio.html" %} Empleador</h2>
+        <div class="panel-cuerpo">
+          <form method="post" action="{% url 'cuentas:ingresar_empleador' %}" data-cuenta-url="{% url 'cuentas:identificar_empleador' %}">{% csrf_token %}
+            <label class="campo-icono">
+              <span class="visualmente-oculto">Usuario, RUC o DNI</span>
+              {% include "iconos/persona.html" %}
+              <input type="text" name="username" autocomplete="username" placeholder="Usuario, RUC o DNI" required>
+            </label>
+            <label class="campo-icono">
+              <span class="visualmente-oculto">Contraseña</span>
+              {% include "iconos/candado.html" %}
+              <input type="password" name="password" autocomplete="current-password" placeholder="Contraseña" required>
+            </label>
+            <button class="boton azul ancho" type="submit">{% include "iconos/entrar.html" %} Ingresar</button>
+          </form>
+          <p class="panel-nota">¿No tienes cuenta? <a href="{% url 'cuentas:registro_empleador' %}"><b>Crear cuenta</b></a>
+            · <a href="{% url 'cuentas:recuperar' %}">Olvidé mi contraseña</a></p>
         </div>
-        <p class="debajo-accesos">¿Empleador nuevo? <a href="{% url 'cuentas:registro_empleador' %}">Crea tu cuenta gratis</a></p>
-      {% endif %}
+      </section>
     </div>
   </div>
+</section>
+
+<section class="beneficios" aria-label="Qué puedes hacer en TRABAJA +">
+  <div>{% include "iconos/lupa.html" %}<b>Encuentra trabajo</b><span>Ofertas revisadas en Puno, Juliaca, Arequipa, Cusco, Lima y todo el Perú.</span></div>
+  <div>{% include "iconos/apreton.html" %}<b>Publica ofertas</b><span>Recibe postulantes con sus documentos y respóndeles por correo.</span></div>
+  <div>{% include "iconos/grafico.html" %}<b>Impulsa tu carrera</b><span>Postula desde tu celular y sigue cada respuesta.</span></div>
 </section>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Ofertas de empleo · TRABAJA +{% endblock %}
 {% block contenido %}
-<div class="titulo-seccion"><h1 style="margin:0">Panel de trabajos</h1>
+<div class="titulo-seccion"><h1 style="margin:0">Buscar empleos</h1>
   <label class="orden">Ordenar
     <select name="orden" form="form-filtros" aria-label="Ordenar ofertas">
       {% for v, n in form.fields.orden.choices %}<option value="{{ v }}" {% if form.orden.value == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
@@ -12,16 +12,20 @@
     <button type="button" class="boton secundario boton-filtros" aria-expanded="{% if hay_filtros %}true{% else %}false{% endif %}" data-abrir-filtros>
       <span>Filtros{% if hay_filtros %} (activos){% endif %}</span><span aria-hidden="true">▾</span></button>
     <div class="cuerpo-filtros">
-    <div class="campo"><label for="id_q">Buscar</label>{{ form.q }}</div>
+    <div class="campo"><label for="id_q">{{ form.q.label }}</label>{{ form.q }}</div>
+    <div class="campo"><label for="id_ciudad">Ciudad</label>{{ form.ciudad }}</div>
+    <div class="campo"><label for="id_confirmacion">Estado de la oferta</label>{{ form.confirmacion }}</div>
     <fieldset class="grupo-filtro">
-      <legend>Ubicación</legend>
+      <legend>Otra ubicación del Perú</legend>
       <div class="campo"><label for="id_departamento">Región o departamento</label>{{ form.departamento }}</div>
       <div class="campo"><label for="id_provincia">Provincia</label>{{ form.provincia }}</div>
       <div class="campo"><label for="id_distrito">Distrito</label>{{ form.distrito }}</div>
     </fieldset>
     <fieldset class="grupo-filtro">
       <legend>Trabajo</legend>
-      <div class="campo"><label for="id_rubro">Rubro laboral</label>{{ form.rubro }}</div>
+      <div class="campo"><label for="id_rubro">Categoría laboral</label>{{ form.rubro }}</div>
+      <div class="campo"><label for="id_salario">Salario mensual</label>{{ form.salario }}</div>
+      <div class="campo"><label for="id_nivel_estudios">Nivel de estudios</label>{{ form.nivel_estudios }}</div>
       <div class="campo"><label for="id_tipo_empleo">Tipo de empleo</label>{{ form.tipo_empleo }}</div>
       <div class="campo"><label for="id_jornada">Jornada laboral</label>{{ form.jornada }}</div>
       <div class="campo"><label for="id_tipo">Modalidad</label>{{ form.tipo }}</div>

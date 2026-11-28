@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load privacidad %}
 {% block titulo %}Mi panel · TRABAJA +{% endblock %}
 {% block contenido %}
 <section class="bienvenida postulante">
   <div>
-    <p class="saludo">Hola, <b>{{ user.first_name|title }}</b> 👋</p>
+    <p class="saludo">Hola, <b>{{ user.first_name|primer_nombre }}</b> 👋</p>
     <h1>¿Qué trabajo buscas hoy?</h1>
     <form class="buscador-panel" method="get" action="{% url 'ofertas:lista' %}" role="search">
       <label class="campo-icono">{% include "iconos/lupa.html" %}

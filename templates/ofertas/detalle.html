@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load privacidad %}
 {% block titulo %}{{ oferta.titulo }} · Trabaja+{% endblock %}
 {% block contenido %}
 <p>{% if es_duenio %}<a href="{% url 'ofertas:panel_empleador' %}">← Volver a mi panel</a>{% else %}<a href="{% url 'ofertas:lista' %}">← Volver a las ofertas</a>{% endif %}</p>
@@ -8,7 +8,8 @@
       <span class="avatar grande" style="background:{{ oferta.color_avatar }}" aria-hidden="true">{{ oferta.iniciales }}</span>
       <div>
         <h1>{{ oferta.titulo }}</h1>
-        <div class="empleador">{{ oferta.empleador }}{% if oferta.verificada %} <span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}</div>
+        <div class="empleador">{{ oferta.empleador }}</div>
+        <span class="sello grande {% if oferta.confirmada %}confirmado{% else %}por-confirmar{% endif %}">{% if oferta.confirmada %}✓ CONFIRMADO{% else %}⏳ POR CONFIRMAR{% endif %}</span>
       </div>
     </div>
     {% if oferta.es_ejemplo %}<p class="nota-ejemplo"><span class="demo-tag">Demostración</span> Oferta de demostración del proyecto: el empleador y sus datos son ficticios.</p>{% endif %}
@@ -36,13 +37,16 @@
       <dl class="datos-oficiales">
         <div><dt>Empleador</dt><dd>{{ oferta.empleador }}</dd></div>
         {% if oferta.empresa %}
-          {% if oferta.empresa.razon_social and oferta.empresa.razon_social != oferta.empresa.nombre %}<div><dt>Razón social</dt><dd>{{ oferta.empresa.razon_social }}</dd></div>{% endif %}
-          <div><dt>Tipo</dt><dd>{% if oferta.empresa.tipo_persona == "empresa" %}Empresa formal{% if oferta.empresa.ruc %} · RUC {{ oferta.empresa.ruc }}{% endif %}{% else %}Pequeño negocio o persona natural{% endif %}</dd></div>
+          {% if oferta.empresa.razon_social and oferta.empresa.razon_social != oferta.empresa.nombre %}
+            {% if oferta.empresa.tipo_persona == "natural" %}<div><dt>Titular</dt><dd>{{ oferta.empresa.razon_social|nombre_protegido }}</dd></div>
+            {% else %}<div><dt>Razón social</dt><dd>{{ oferta.empresa.razon_social }}</dd></div>{% endif %}
+          {% endif %}
+          <div><dt>Tipo</dt><dd>{% if oferta.empresa.tipo_persona == "empresa" %}Empresa formal{% if oferta.empresa.ruc %} · RUC {{ oferta.empresa.ruc|ruc_protegido }}{% endif %}{% else %}Pequeño negocio o persona natural{% endif %}</dd></div>
           {% if valoracion %}<div><dt>Opiniones</dt><dd>★ {{ valoracion.promedio|floatformat:1 }} de 5 ({{ valoracion.total }}) · <a href="{% url 'ofertas:opiniones' %}?empresa={{ oferta.empresa.pk }}">leer opiniones</a></dd></div>{% endif %}
           {% if oferta.correo_contacto and user.es_joven %}<div><dt>Correo de contacto</dt><dd>{{ oferta.correo_contacto }}</dd></div>{% endif %}
           <div><dt>Rubro</dt><dd>{{ oferta.empresa.get_rubro_display }}</dd></div>
           {% if oferta.empresa.distrito %}<div><dt>Ubicación</dt><dd>{{ oferta.empresa.distrito }}, {{ oferta.empresa.distrito.provincia }} – {{ oferta.empresa.distrito.provincia.departamento }}</dd></div>{% endif %}
-          <div><dt>Verificación</dt><dd>{% if oferta.empresa.validada_en %}✓ Datos validados con {% if oferta.empresa.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}{% else %}Pendiente{% endif %}{% if oferta.empresa.verificada %} · verificado por un moderador{% endif %}</dd></div>
+          <div><dt>Verificación</dt><dd>{% if oferta.empresa.validada_en %}✓ Datos validados con {% if oferta.empresa.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}{% else %}Pendiente{% endif %}{% if oferta.empresa.verificada %}{% if oferta.empresa.verificacion_automatica %} · validado automáticamente (demostración){% else %} · validado por un moderador{% endif %}{% else %} · falta validar al empleador{% endif %}</dd></div>
         {% endif %}
       </dl>
     </section>
@@ -69,7 +73,12 @@
 
   <aside>
     {% if user.is_authenticated and user.es_moderador %}
-      <div class="tarjeta"><a class="boton secundario ancho" href="{% url 'gestion:editar_oferta' oferta.pk %}">Editar oferta (moderador)</a></div>
+      <div class="tarjeta"><a class="boton secundario ancho" href="{% url 'gestion:editar_oferta' oferta.pk %}">Editar oferta (moderador)</a>
+        {% if oferta.empresa and not oferta.empresa.verificada %}
+        <form method="post" action="{% url 'gestion:verificar_empresa' oferta.empresa.pk %}" style="margin-top:8px">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button class="boton verde ancho" type="submit">Validar empleador (pasa a CONFIRMADO)</button></form>
+        {% endif %}</div>
     {% endif %}
     <div class="tarjeta">
       {% if es_duenio %}
@@ -77,6 +86,11 @@
       {% elif ya_postulo %}
         <p><b>Ya postulaste a esta oferta.</b></p>
         <a class="boton secundario ancho" href="{% url 'ofertas:mis_postulaciones' %}">Ver estado</a>
+      {% elif user.is_authenticated and user.es_joven and not oferta.confirmada %}
+        <h3>Postular</h3>
+        <div class="aviso-por-confirmar">⏳ <b>Oferta por confirmar.</b> Todavía falta validar al empleador.
+          Cuando se confirme, se habilitará el botón para postular.</div>
+        <button class="boton ancho" type="button" disabled aria-disabled="true">Postular (no disponible todavía)</button>
       {% elif user.is_authenticated and user.es_joven %}
         <h3>Postular</h3>
         <p class="fuente-dato" style="margin-top:0">{% if oferta.es_profesional %}Puesto profesional o técnico{% else %}Puesto operativo: postular es rápido, no necesitas CV{% endif %}.</p>

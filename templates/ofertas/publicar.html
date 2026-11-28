@@ -1,14 +1,26 @@
 {% extends "base.html" %}
-{% block titulo %}{% if oferta %}Editar{% else %}Publicar{% endif %} oferta · Trabaja+{% endblock %}
+{% block titulo %}{% if oferta %}Editar{% else %}Publicar{% endif %} empleo · TRABAJA +{% endblock %}
 {% block contenido %}
-<div class="formulario-angosto" style="max-width:680px">
-  <h1>{% if oferta %}Editar oferta{% else %}Publicar una oferta{% endif %}</h1>
-  <div class="aviso">Al enviarla, una <b>revisión automática con IA</b> comprueba que la oferta sea clara, coherente y segura.
-    Si todo está bien, se publica al instante; si hay dudas, la revisa un moderador. No se aceptan ofertas que cobren a los postulantes.
-    Si es una práctica, elige el tipo correcto: las prácticas tienen reglas propias (Ley N.° 28518).</div>
-  <form method="post" class="tarjeta" novalidate>{% csrf_token %}
-    {% include "_form.html" %}
-    <button class="boton ancho" type="submit">Publicar oferta</button>
+<div class="formulario-angosto" style="max-width:760px">
+  <p><a href="{% url 'ofertas:panel_empleador' %}">← Volver a mi panel</a></p>
+  <h1>{% if oferta %}Editar publicación{% else %}Publicar un empleo{% endif %}</h1>
+  <div class="aviso">
+    Al enviarla, una <b>revisión automática</b> comprueba que no tenga cobros, datos bancarios, contenido inapropiado ni
+    requisitos discriminatorios. Si todo está bien, se publica al instante y la ven los postulantes; si hay dudas, la revisa un moderador.
+    {% if modo_demo and not ia_activa %}<br><span class="demo-tag">Modo demostración</span> La IA de Anthropic no está conectada: se usan reglas automáticas de demostración.{% endif %}
+  </div>
+  {% if oferta %}<p class="fuente-dato">Al guardar los cambios, la publicación vuelve a pasar por la revisión automática.</p>{% endif %}
+  <form method="post" novalidate class="form-secciones">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores-generales" role="alert">{% for e in form.non_field_errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
+    {% for titulo, campos in form.secciones %}
+      <fieldset class="tarjeta seccion-form">
+        <legend>{{ titulo }}</legend>
+        <div class="rejilla-campos">
+        {% for field in campos %}<div class="celda {% if field.name in 'descripcion requisitos tipos_empleo nivel' %}ancha{% endif %}">{% include "_campo.html" %}</div>{% endfor %}
+        </div>
+      </fieldset>
+    {% endfor %}
+    <button class="boton azul ancho" type="submit">{% if oferta %}Guardar cambios{% else %}Publicar empleo{% endif %}</button>
   </form>
 </div>
 {% endblock %}

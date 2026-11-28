@@ -2,6 +2,9 @@
 {% block titulo %}Mis postulaciones · Trabaja+{% endblock %}
 {% block contenido %}
 <h1>Mis postulaciones</h1>
+{% if postulaciones %}<ul class="resumen-estados">
+  {% for clave, nombre, n in conteo %}<li class="estado-{{ clave }}"><b>{{ n }}</b> {{ nombre }}</li>{% endfor %}
+</ul>{% endif %}
 {% if mostrar_encuesta %}{% include "gestion/_invitacion_encuesta.html" %}{% endif %}
 {% for p in postulaciones %}
   <div class="tarjeta">
@@ -18,7 +21,8 @@
         {% elif p.estado == "seleccionada" %}<b>🎉 ¡Tu postulación fue aceptada!</b>
         {% elif p.estado == "no_seleccionada" %}<b>Esta vez no fuiste seleccionado(a).</b> ¡Sigue postulando!{% endif %}
         {% if p.respuesta_mensaje %}<div>«{{ p.respuesta_mensaje }}»</div>{% endif %}
-        {% if p.correo_enviado_en %}<small>Te enviamos el detalle a {{ p.correo }}.</small>{% endif %}
+        {% if p.correo_enviado_en %}<small>✉ Te enviamos el detalle a {{ p.correo }}.</small>
+        {% else %}<small>Aviso interno de la plataforma{% if not p.correo %} (no registraste correo){% else %} (el envío de correos no está configurado){% endif %}.</small>{% endif %}
       </div>
     {% endif %}
     {% if p.se_puede_retirar %}

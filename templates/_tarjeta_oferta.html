@@ -3,14 +3,15 @@
     <span class="avatar" style="background:{{ o.color_avatar }}" aria-hidden="true">{{ o.iniciales }}</span>
     <div class="oferta-titulos">
       <h3>{{ o.titulo }}</h3>
-      <div class="empleador">{{ o.empleador }}{% if o.verificada %} <span class="check" title="Empleador verificado">✓</span>{% endif %}</div>
+      <div class="empleador">{{ o.empleador }}</div>
     </div>
     {% if o.cercania == 0 or o.cercania == 1 %}<span class="insignia cerca">Cerca de ti</span>
     {% elif o.es_nueva %}<span class="insignia nueva">Nueva</span>{% elif o.dias_restantes <= 5 %}<span class="insignia urgente">Vence pronto</span>{% endif %}
   </div>
+  <span class="sello {% if o.confirmada %}confirmado{% else %}por-confirmar{% endif %}">{% if o.confirmada %}✓ CONFIRMADO{% else %}⏳ POR CONFIRMAR{% endif %}</span>
   <ul class="oferta-meta">
     <li>📍 {{ o.lugar_corto }}</li>
-    <li>🕒 {{ o.get_jornada_display }}</li>
+    <li>🕒 {{ o.horario|default:o.get_jornada_display }}</li>
   </ul>
   <div class="datos">
     {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
@@ -18,8 +19,8 @@
     <span class="etiqueta">{{ o.get_rubro_display }}</span>
   </div>
   <div class="oferta-pie">
-    <span class="sueldo">{{ o.sueldo|default:"Sueldo a tratar" }}</span>
+    <span class="sueldo">{{ o.sueldo_texto }}</span>
     <span class="vence">{% if o.dias_restantes == 0 %}Vence hoy{% elif o.dias_restantes == 1 %}Vence mañana{% else %}{{ o.dias_restantes }} días{% endif %}</span>
   </div>
-  <div class="oferta-origen">{% if o.fuente == "plataforma" %}Publicada en TRABAJA +{% else %}Vía {{ o.get_fuente_display }}{% endif %}{% if o.es_ejemplo %} · Simulada{% endif %}</div>
+  <div class="oferta-origen">{% if o.fuente == "plataforma" %}Publicada en TRABAJA +{% else %}Vía {{ o.get_fuente_display }}{% endif %}{% if o.es_ejemplo %} · <span class="demo-tag">Demostración</span>{% endif %}</div>
 </a>

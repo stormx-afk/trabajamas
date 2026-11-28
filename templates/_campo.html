@@ -1,0 +1,13 @@
+  {% if field.widget_type == "checkbox" %}
+    <div class="campo check">
+      {{ field }} <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    </div>
+    {% for e in field.errors %}<div class="campo"><div class="error-campo">{{ e }}</div></div>{% endfor %}
+  {% else %}
+    <div class="campo">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <small style="font-weight:400;color:var(--suave)">(opcional)</small>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="ayuda">{{ field.help_text }}</div>{% endif %}
+      {% for e in field.errors %}<div class="error-campo">{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}

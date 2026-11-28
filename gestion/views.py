@@ -58,11 +58,17 @@ def revisar_oferta(request, pk):
 @require_POST
 @solo("moderador")
 def verificar_empresa(request, pk):
+    from django.utils.http import url_has_allowed_host_and_scheme
     empresa = get_object_or_404(Empresa, pk=pk)
-    empresa.verificada, empresa.verificada_por, empresa.fecha_verificacion = True, request.user, timezone.now()
-    empresa.save()
-    registrar(request.user, "Verificó empresa", empresa)
-    messages.success(request, f"{empresa.nombre} verificada.")
+    empresa.verificar(por=request.user)
+    n = empresa.ofertas.filter(estado=Oferta.Estado.PUBLICADA).count()
+    registrar(request.user, "Verificó empresa", empresa, f"{n} ofertas pasan a CONFIRMADO")
+    notificar(empresa.usuario, f"Tu negocio fue validado. Tus ofertas ya figuran como CONFIRMADO y reciben postulaciones.",
+              reverse("ofertas:panel_empleador"), asunto="Tu negocio fue validado en TRABAJA +")
+    messages.success(request, f"{empresa.nombre} validado: {n} oferta(s) pasaron a CONFIRMADO.")
+    siguiente = request.POST.get("next", "")
+    if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}):
+        return redirect(siguiente)
     return redirect("gestion:panel")
 
 

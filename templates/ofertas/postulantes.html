@@ -1,23 +1,24 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load privacidad %}
 {% block titulo %}Postulantes · {{ oferta.titulo }}{% endblock %}
 {% block contenido %}
 <p><a href="{% url 'ofertas:panel_empleador' %}">← Mis ofertas</a></p>
 <h1>Postulantes: {{ oferta.titulo }}</h1>
 <p class="fuente-dato">{{ oferta.get_nivel_display }} · Pediste: {{ oferta.documentos_pedidos|join:", " }}.
-  Los datos y documentos son privados: úsalos solo para este proceso de selección.</p>
+  Los datos y documentos son privados: úsalos solo para este proceso de selección.
+  El nombre completo figura en la ficha (CV) de cada postulante.</p>
 {% for p in postulaciones %}
   {% with pf=p.joven.perfil %}
   <article class="tarjeta postulante" id="postulante-{{ p.pk }}">
     <div class="acciones" style="justify-content:space-between">
       <div>
-        <h3 style="margin:0">{{ pf.nombres }} {{ pf.apellidos }}</h3>
+        <h3 style="margin:0">{{ p.joven|nombre_protegido }}</h3>
         <div class="fuente-dato">Postuló el {{ p.creada|date:"d/m/Y H:i" }}{% if pf.lugar %} · {{ pf.lugar }}{% endif %}</div>
       </div>
       <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
     </div>
 
     <dl class="datos-oficiales" style="margin-top:10px">
-      <div><dt>DNI</dt><dd>{{ p.joven.documento|default:"—" }} {% if p.joven.identidad_verificada %}<small class="check">✓ validado con RENIEC</small>{% endif %}</dd></div>
+      <div><dt>DNI</dt><dd>{{ p.joven.documento|dni_protegido|default:"—" }} {% if p.joven.identidad_verificada %}<small class="check">✓ validado con RENIEC</small>{% endif %}</dd></div>
       <div><dt>Celular</dt><dd>{{ p.celular|default:p.joven.whatsapp|default:"—" }}</dd></div>
       <div><dt>Correo</dt><dd>{{ p.correo|default:p.joven.email|default:"—" }}</dd></div>
       {% if p.disponibilidad %}<div><dt>Disponibilidad</dt><dd>{% for v, n in disponibilidades %}{% if v == p.disponibilidad %}{{ n }}{% endif %}{% endfor %}</dd></div>{% endif %}

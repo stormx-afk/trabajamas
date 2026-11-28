@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Moderar opiniones · TRABAJA +{% endblock %}
+{% block contenido %}
+{% include "gestion/_submenu.html" %}
+<h1>Opiniones pendientes</h1>
+{% for op in pendientes %}
+  <article class="tarjeta">
+    <b>{{ op.empresa.nombre }}</b> · {{ op.estrellas }} · {{ op.autor_publico }}
+    <p>«{{ op.texto }}»</p>
+    <p class="fuente-dato">{{ op.motivo }}</p>
+    <div class="acciones">
+      <form method="post" action="{% url 'ofertas:decidir_opinion' op.pk %}">{% csrf_token %}<input type="hidden" name="accion" value="aprobar"><button class="boton verde chico">Publicar</button></form>
+      <form method="post" action="{% url 'ofertas:decidir_opinion' op.pk %}">{% csrf_token %}<input type="hidden" name="accion" value="rechazar"><button class="boton peligro chico">No publicar</button></form>
+    </div>
+  </article>
+{% empty %}<div class="tarjeta vacio">No hay opiniones pendientes.</div>{% endfor %}
+<h2>Últimas revisadas</h2>
+<table class="tabla"><thead><tr><th>Empleador</th><th>Autor</th><th>Estado</th><th></th></tr></thead><tbody>
+{% for op in recientes %}<tr><td>{{ op.empresa.nombre }}</td><td>{{ op.autor_publico }}</td><td>{{ op.get_estado_display }}</td>
+<td>{% if op.estado == "aprobada" %}<form method="post" action="{% url 'ofertas:decidir_opinion' op.pk %}">{% csrf_token %}<input type="hidden" name="accion" value="rechazar"><button class="boton peligro chico">Retirar</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

@@ -134,6 +134,25 @@ Controles adicionales:
 *Senders*, generar una clave en *SMTP & API → API Keys* y pegar ambos datos en Render. Se usa la API por internet
 porque el plan gratis de Render bloquea los puertos de correo SMTP.
 
+## 2.6. Versión 11: CONFIRMADO / POR CONFIRMAR, 29 ofertas nuevas y datos protegidos
+
+**CONFIRMADO / POR CONFIRMAR.** Son dos revisiones distintas: (1) la revisión del contenido de la publicación
+(IA o reglas de demostración) y (2) la validación del empleador (la hace un moderador). Una oferta aprobada en contenido
+se ve en el panel del postulante; si además el empleador está validado es CONFIRMADO (se puede postular), si no,
+POR CONFIRMAR (se ve, pero el botón Postular está desactivado). Cuando el moderador pulsa «Validar empleador» todas sus
+ofertas pasan solas a CONFIRMADO. En modo demostración, un empleador cuyo RUC/DNI ya se validó con SUNAT/RENIEC queda
+validado automáticamente al publicar, y se indica «validado automáticamente (demostración)».
+
+**Segundo lote de demostración:** 29 ofertas (Puno 9, Arequipa 3, Cusco 5, Lima 12) en `gestion/demo_lote2.py`, que se
+suman a las 25 anteriores sin borrar nada; 5 quedan POR CONFIRMAR para mostrar la diferencia.
+
+**Datos protegidos** (`cuentas/privacidad.py`): los nombres se muestran como «Cristian Cru****» (primer nombre y 3 letras
+del apellido paterno), el DNI como «7123****», el RUC 10 de personas naturales oculto. En la base se guarda el dato
+completo; solo cambia lo que se ve. La ficha (CV) del postulante con su nombre completo solo la ve el empleador de una
+oferta a la que postuló.
+
+**Inicio:** desde cualquier panel lleva a la portada con los dos accesos; «Mi panel» lleva al panel del postulante.
+
 ## 2.7. Versión 9: presentación en clase (dos paneles conectados y 25 ofertas de demostración)
 
 **Modo demostración** (`MODO_DEMO=1`, activado por defecto). En cada despliegue, `preparar_produccion` ejecuta
@@ -311,7 +330,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 115 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 122 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 

@@ -213,7 +213,9 @@ class Command(BaseCommand):
             # Ya están: solo se mantienen aprobadas y vigentes para la presentación.
             n = existentes.update(fecha_vencimiento=hoy + timedelta(days=30), estado=Oferta.Estado.PUBLICADA)
             self._claves()
-            self.stdout.write(self.style.SUCCESS(f"Demostración: {n} ofertas renovadas (vencen en 30 días)."))
+            nuevas = self._lote2()
+            self.stdout.write(self.style.SUCCESS(f"Demostración: {n} ofertas renovadas (vencen en 30 días); "
+                                                 f"{nuevas} ofertas del segundo lote agregadas."))
             return
         borrar_demo()
         ahora = timezone.now()
@@ -226,7 +228,8 @@ class Command(BaseCommand):
             empresas[clave] = Empresa.objects.create(
                 usuario=u, tipo_persona=tipo, nombre=nombre, razon_social=razon, ruc="", rubro=rubro,
                 contacto_nombre=razon.replace(" (DEMO)", "").title() if tipo == "natural" else "Área de Recursos Humanos",
-                distrito_id=distrito, verificada=True, estado_sunat="DEMOSTRACIÓN")
+                distrito_id=distrito, verificada=True, verificacion_automatica=True, fecha_verificacion=ahora,
+                estado_sunat="DEMOSTRACIÓN")
         tipos = {t.codigo: t for t in TipoEmpleo.objects.all()}
         ofertas = []
         for i, (emp, dist, puesto, rubro, nivel, docs, cod_tipos, jornada, horario, monto, detalle, vacantes,
@@ -304,9 +307,52 @@ class Command(BaseCommand):
             Opinion.objects.create(empresa=empresas[emp], autor=autor, calificacion=nota, texto=texto,
                                    estado=Opinion.Estado.APROBADA, es_ejemplo=True)
         self._claves()
+        nuevas = self._lote2()
         self.stdout.write(self.style.SUCCESS(
-            f"Demostración cargada: {len(ofertas)} ofertas (Juliaca 7, Arequipa 10, Cusco 8), "
+            f"Demostración cargada: {len(ofertas)} + {nuevas} ofertas (lote 1: Juliaca 7, Arequipa 10, Cusco 8; "
+            f"lote 2: Puno 9, Arequipa 3, Cusco 5, Lima 12), "
             f"{len(empresas)} empleadores y {len(jovenes)} postulantes de demostración."))
+
+    def _lote2(self):
+        """Agrega las 29 ofertas del segundo lote que falten (no borra ni duplica nada)."""
+        from gestion.demo_lote2 import EMPRESAS_2, OFERTAS_2
+        ahora, hoy = timezone.now(), timezone.localdate()
+        empresas = {}
+        for clave, (nombre, razon, tipo, rubro, distrito, verificada) in EMPRESAS_2.items():
+            u = Usuario.objects.filter(username=f"demo-{clave}").first()
+            if u is None:
+                u = Usuario(rol="empleador", username=f"demo-{clave}", email=f"{clave}@{DOMINIO}",
+                            first_name=nombre[:150], acepto_tratamiento_datos=ahora)
+                u.set_unusable_password()
+                u.save()
+            empresa = Empresa.objects.filter(usuario=u).first() or Empresa.objects.create(
+                usuario=u, tipo_persona=tipo, nombre=nombre, razon_social=razon, ruc="", rubro=rubro,
+                contacto_nombre=razon.replace(" (DEMO)", "").title() if tipo == "natural" else "Área de Recursos Humanos",
+                distrito_id=distrito, verificada=verificada, verificacion_automatica=verificada,
+                fecha_verificacion=ahora if verificada else None, estado_sunat="DEMOSTRACIÓN")
+            empresas[clave] = empresa
+        tipos = {t.codigo: t for t in TipoEmpleo.objects.all()}
+        nuevas = 0
+        for i, (emp, dist, puesto, rubro, nivel, docs, cod_tipos, jornada, horario, monto, detalle, vacantes,
+                estudios, experiencia, contrato, desc, req) in enumerate(OFERTAS_2):
+            if Oferta.objects.filter(empresa=empresas[emp], titulo=puesto, es_ejemplo=True).exists():
+                continue
+            o = Oferta.objects.create(
+                empresa=empresas[emp], titulo=puesto, rubro=rubro, distrito_id=dist, tipo_contrato=contrato,
+                jornada=jornada, horario=horario, sueldo_monto=monto, sueldo=detalle, vacantes=vacantes,
+                nivel=nivel, requiere_cv=bool(docs[0]), requiere_titulo=bool(docs[1]),
+                requiere_certificados=bool(docs[2]), requiere_experiencia=bool(docs[3]),
+                nivel_estudios=estudios, experiencia_minima=experiencia, descripcion=desc, requisitos=req,
+                correo_contacto=f"{emp}@{DOMINIO}", fecha_vencimiento=hoy + timedelta(days=20 + i % 10),
+                estado=Oferta.Estado.PUBLICADA, es_ejemplo=True, fuente="plataforma",
+                creado_por=empresas[emp].usuario, fecha_revision=ahora, ia_decision="aprobar", ia_riesgo=5,
+                ia_revisada_en=ahora,
+                ia_motivos="Revisión de demostración con reglas automáticas (la IA de Anthropic no se usó).\n"
+                           "Sin cobros, datos bancarios ni contenido discriminatorio.")
+            o.tipos_empleo.set([tipos[c] for c in cod_tipos if c in tipos])
+            Oferta.objects.filter(pk=o.pk).update(creada=ahora - timedelta(hours=2 * (len(OFERTAS_2) - i)))
+            nuevas += 1
+        return nuevas
 
     def _claves(self):
         """Aplica la contraseña de las cuentas de empleador demo (empresa.demo y negocio.demo) desde CLAVE_DEMO."""

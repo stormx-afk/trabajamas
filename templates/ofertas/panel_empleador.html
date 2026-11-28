@@ -1,41 +1,113 @@
-{% extends "base.html" %}
-{% block titulo %}Mis ofertas · Trabaja+{% endblock %}
+{% extends "base.html" %}{% load privacidad %}
+{% block titulo %}Panel del empleador · TRABAJA +{% endblock %}
 {% block contenido %}
-<div class="acciones" style="justify-content:space-between">
+<section class="bienvenida empleador">
   <div>
-    <h1 style="margin-bottom:2px">{{ empresa.nombre }}</h1>
-    {% if empresa.verificada %}<span class="etiqueta verificada">✓ Negocio verificado</span>{% else %}<span class="etiqueta externa">Verificación pendiente</span>{% endif %}
-    <a href="{% url 'cuentas:empresa' %}" style="font-size:.9rem;margin-left:8px">Editar datos</a>
-    <a href="{% url 'cuentas:cambiar_clave' %}" style="font-size:.9rem;margin-left:8px">Cambiar contraseña</a>
-    {% if not user.email %}<div class="aviso" style="margin-top:8px">Agrega un correo en <a href="{% url 'cuentas:empresa' %}">Editar datos</a> para recibir avisos y poder recuperar tu contraseña.</div>{% endif %}
+    <p class="saludo">Panel del empleador</p>
+    <h1>{{ empresa.nombre }}</h1>
+    <p class="fuente-dato" style="margin:0">
+      {% if empresa.tipo_persona == "empresa" %}Empresa formal{% else %}Pequeño negocio / persona natural{% endif %}
+      {% if empresa.validada_en %}· ✓ validado con {% if empresa.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}{% endif %}
+      {% if empresa.verificada %}· ✓ {% if empresa.verificacion_automatica %}validado automáticamente (demostración){% else %}validado por un moderador{% endif %}{% endif %}
+      {% if empresa.estado_sunat == "DEMOSTRACIÓN" %}· <span class="demo-tag">Cuenta de demostración</span>{% endif %}
+    </p>
+    {% if not empresa.verificada %}<div class="aviso" style="margin-top:8px;color:var(--texto)">Tus ofertas aprobadas se muestran como <b>POR CONFIRMAR</b>: los postulantes las ven, pero podrán postular cuando un moderador valide tu negocio.</div>{% endif %}
+    {% if not user.email %}<div class="aviso" style="margin-top:8px">Agrega un correo en <a href="{% url 'cuentas:empresa' %}">Mi negocio</a> para recibir avisos y recuperar tu contraseña.</div>{% endif %}
   </div>
-  <a class="boton" href="{% url 'ofertas:publicar' %}">+ Publicar oferta</a>
+  <a class="boton azul" href="{% url 'ofertas:publicar' %}">{% include "iconos/mas.html" %} Publicar empleo</a>
+</section>
+
+<ul class="kpis">
+  <li>{% include "iconos/maleta.html" %}<b>{{ resumen.publicadas }}</b><span>empleos publicados</span></li>
+  <li>{% include "iconos/check.html" %}<b>{{ resumen.activas }}</b><span>ofertas activas</span></li>
+  <li>{% include "iconos/ojo.html" %}<b>{{ resumen.interesados }}</b><span>personas interesadas</span></li>
+  <li>{% include "iconos/personas.html" %}<b>{{ resumen.postulantes }}</b><span>postulantes</span></li>
+  <li class="{% if resumen.pendientes %}alerta{% endif %}">{% include "iconos/campana.html" %}<b>{{ resumen.pendientes }}</b><span>por revisar</span></li>
+</ul>
+
+{% if mostrar_encuesta %}<div style="margin-bottom:14px">{% include "gestion/_invitacion_encuesta.html" %}</div>{% endif %}
+
+{% if ofertas %}
+<div class="graficos">
+  <section class="tarjeta">
+    <h2 class="titulo-grafico">Interesados y postulantes por oferta</h2>
+    <div class="leyenda"><span class="l-int"></span>Interesados (vieron la oferta) <span class="l-post"></span>Postularon</div>
+    {% for b in barras %}
+      <div class="barra-fila">
+        <span class="barra-nombre" title="{{ b.titulo }}">{{ b.titulo|truncatechars:28 }}</span>
+        <div class="barra-pista">
+          <span class="gbarra int" style="width:{{ b.pi }}%"></span>
+          <span class="gbarra post" style="width:{{ b.pp }}%"></span>
+        </div>
+        <span class="barra-num">{{ b.interesados }} / {{ b.postulantes }}</span>
+      </div>
+    {% empty %}<p class="fuente-dato">Aún no hay datos.</p>{% endfor %}
+  </section>
+  <section class="tarjeta">
+    <h2 class="titulo-grafico">Estado de las postulaciones</h2>
+    {% if por_estado %}
+    <div class="dona-contenedor">
+      <svg viewBox="0 0 42 42" class="dona" role="img" aria-label="Postulaciones por estado">
+        <circle cx="21" cy="21" r="15.9" fill="none" stroke="#eef0f4" stroke-width="6"></circle>
+        {% for e in por_estado %}
+        <circle cx="21" cy="21" r="15.9" fill="none" stroke="{{ e.color }}" stroke-width="6"
+                stroke-dasharray="{{ e.dash }}" stroke-dashoffset="{{ e.offset }}"></circle>
+        {% endfor %}
+        <text x="21" y="21" text-anchor="middle" class="dona-total">{{ total_postulaciones }}</text>
+        <text x="21" y="26" text-anchor="middle" class="dona-sub">postulaciones</text>
+      </svg>
+      <ul class="dona-leyenda">
+        {% for e in por_estado %}<li><span style="background:{{ e.color }}"></span>{{ e.nombre }} <b>{{ e.n }}</b></li>{% endfor %}
+      </ul>
+    </div>
+    {% else %}<p class="fuente-dato">Cuando alguien postule verás aquí el avance de tus procesos.</p>{% endif %}
+  </section>
 </div>
-{% if mostrar_encuesta %}<div style="margin-top:14px">{% include "gestion/_invitacion_encuesta.html" %}</div>{% endif %}
-<div class="tabla-contenedor tarjeta" style="padding:0;margin-top:16px">
-<table>
-  <thead><tr><th>Puesto</th><th>Estado</th><th>Vence</th><th>Postulantes</th><th></th></tr></thead>
+{% endif %}
+
+{% if ultimas_postulaciones %}
+<section class="tarjeta">
+  <h2 class="titulo-grafico">Últimas postulaciones</h2>
+  <ul class="lista-simple">
+    {% for p in ultimas_postulaciones %}
+      <li><a href="{% url 'ofertas:postulantes' p.oferta_id %}#postulante-{{ p.pk }}"><b>{{ p.joven|nombre_protegido }}</b> postuló a {{ p.oferta.titulo }}</a>
+        <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<h2 id="publicaciones" class="titulo-bloque">Mis publicaciones</h2>
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table class="tabla-publicaciones">
+  <thead><tr><th>Puesto</th><th>Estado</th><th>Vence</th><th title="Personas que vieron la oferta">Interesados</th><th>Postulantes</th><th>Acciones</th></tr></thead>
   <tbody>
   {% for o in ofertas %}
     <tr>
-      <td><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a>
-        {% if o.estado == "rechazada" and o.motivo_rechazo %}<div class="nota-ia rechazo">Motivo del rechazo: {{ o.motivo_rechazo }}</div>
+      <td data-titulo="Puesto"><a href="{{ o.get_absolute_url }}"><b>{{ o.titulo }}</b></a>
+        <div class="fuente-dato">{{ o.lugar_corto }} · {{ o.get_nivel_display }}{% if o.es_ejemplo %} · <span class="demo-tag">Demo</span>{% endif %}</div>
+        {% if o.estado == "rechazada" and o.motivo_rechazo %}<div class="nota-ia rechazo">Motivo: {{ o.motivo_rechazo }}</div>
         {% elif o.estado == "revision" %}<div class="nota-ia">En revisión por un moderador.{% for m in o.lista_ia_motivos %} {{ m }}{% endfor %}</div>
-        {% elif o.estado == "publicada" and o.ia_decision == "aprobar" %}<div class="nota-ia ok">Aprobada automáticamente{% if o.ia_revisada_en %} el {{ o.ia_revisada_en|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}
+        {% elif o.estado == "publicada" and o.ia_decision == "aprobar" %}<div class="nota-ia ok">Aprobada automáticamente{% if o.es_revision_demo %} (revisión de demostración){% else %} por la IA{% endif %}</div>{% endif %}
       </td>
-      <td><span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span></td>
-      <td>{{ o.fecha_vencimiento|date:"d/m/Y" }}</td>
-      <td><a href="{% url 'ofertas:postulantes' o.pk %}">{{ o.n_post }}</a>{% if o.n_nuevas %} <span class="estado estado-entrevista">{{ o.n_nuevas }} nueva{{ o.n_nuevas|pluralize }}</span>{% endif %}</td>
-      <td class="acciones">
+      <td data-titulo="Estado"><span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span>
+        {% if o.estado == "publicada" %}<br><span class="sello {% if o.confirmada %}confirmado{% else %}por-confirmar{% endif %}">{{ o.etiqueta_confirmacion }}</span>{% endif %}</td>
+      <td data-titulo="Vence">{{ o.fecha_vencimiento|date:"d/m/Y" }}</td>
+      <td data-titulo="Interesados">{{ o.n_interesados }}</td>
+      <td data-titulo="Postulantes"><a href="{% url 'ofertas:postulantes' o.pk %}"><b>{{ o.n_post }}</b></a>{% if o.n_nuevas %} <span class="estado estado-enviada">{{ o.n_nuevas }} por revisar</span>{% endif %}</td>
+      <td class="acciones" data-titulo="Acciones">
+        <a class="boton chico azul" href="{% url 'ofertas:postulantes' o.pk %}">Postulantes</a>
         <a class="boton secundario chico" href="{% url 'ofertas:editar' o.pk %}">Editar</a>
-        {% if o.estado != "cerrada" %}
+        {% if o.estado == "publicada" %}
         <form method="post" action="{% url 'ofertas:cerrar' o.pk %}" data-confirmar="¿Cerrar esta oferta? Ya no recibirá postulantes.">{% csrf_token %}
-          <button class="boton peligro chico" type="submit">Cerrar</button></form>
+          <button class="boton secundario chico" type="submit">Cerrar</button></form>
         {% endif %}
+        <form method="post" action="{% url 'ofertas:eliminar' o.pk %}" data-confirmar="¿Eliminar «{{ o.titulo }}»? Se borrarán también sus {{ o.n_post }} postulaciones y se avisará a los postulantes. No se puede deshacer.">{% csrf_token %}
+          <button class="boton peligro chico" type="submit">Eliminar</button></form>
       </td>
     </tr>
   {% empty %}
-    <tr><td colspan="5" class="vacio">Todavía no publicaste ofertas.</td></tr>
+    <tr><td colspan="6" class="vacio">Todavía no publicaste empleos. <a href="{% url 'ofertas:publicar' %}">Publica el primero</a>: la revisión es automática.</td></tr>
   {% endfor %}
   </tbody>
 </table>

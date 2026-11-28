@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Opiniones y experiencias · TRABAJA +{% endblock %}
+{% block contenido %}
+<h1>Opiniones y experiencias</h1>
+<p class="fuente-dato">Experiencias de postulantes con los procesos de selección. Todas pasan por moderación y solo se muestra el nombre y la inicial del apellido.</p>
+
+<div class="diseno-opiniones">
+  <section>
+    {% if resumen %}
+    <div class="chips-empresas">
+      <a href="{% url 'ofertas:opiniones' %}" class="{% if not empresa_id %}activo{% endif %}">Todas</a>
+      {% for e in resumen %}<a href="?empresa={{ e.pk }}" class="{% if empresa_id == e.pk|stringformat:'d' %}activo{% endif %}">{{ e.nombre }} · ★ {{ e.promedio|floatformat:1 }} ({{ e.total }})</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% for op in publicadas %}
+      <article class="tarjeta opinion">
+        <div class="acciones" style="justify-content:space-between">
+          <b>{{ op.empresa.nombre }}</b><span class="estrellas" aria-label="{{ op.calificacion }} de 5">{{ op.estrellas }}</span>
+        </div>
+        <p>«{{ op.texto }}»</p>
+        <div class="fuente-dato">{{ op.autor_publico }} · {{ op.creada|date:"d/m/Y" }}{% if op.es_ejemplo %} · <span class="demo-tag">Demostración</span>{% endif %}</div>
+      </article>
+    {% empty %}
+      <div class="tarjeta vacio">Todavía no hay opiniones publicadas{% if empresa_id %} sobre este empleador{% endif %}.</div>
+    {% endfor %}
+  </section>
+
+  {% if form %}
+  <aside>
+    <div class="tarjeta">
+      <h2 style="font-size:1.1rem">Cuenta tu experiencia</h2>
+      {% if form.fields.empresa.queryset.exists %}
+        <form method="post" novalidate>{% csrf_token %}
+          {% include "_form.html" %}
+          <button class="boton ancho" type="submit">Enviar opinión</button>
+        </form>
+      {% else %}
+        <p class="fuente-dato">Podrás opinar sobre un empleador después de postular a una de sus ofertas.</p>
+      {% endif %}
+    </div>
+    {% if mias %}
+    <div class="tarjeta">
+      <h3>Mis opiniones</h3>
+      {% for op in mias %}<p style="margin:6px 0">{{ op.empresa.nombre }} · <span class="estado estado-{{ op.estado }}">{{ op.get_estado_display }}</span></p>{% endfor %}
+    </div>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}
