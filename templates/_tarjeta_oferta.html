@@ -1,0 +1,14 @@
+<a class="tarjeta oferta" href="{{ o.get_absolute_url }}">
+  <h3>{{ o.titulo }}</h3>
+  <div class="empleador">{{ o.empleador }}</div>
+  <div class="datos">
+    <span class="etiqueta">{{ o.get_zona_display }}</span>
+    <span class="etiqueta">{{ o.get_jornada_display }}</span>
+    {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
+    {% if o.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>
+    {% elif o.fuente != "plataforma" %}<span class="etiqueta externa">Fuente: {{ o.get_fuente_display }}</span>{% endif %}
+    {% if o.es_ejemplo %}<span class="etiqueta ejemplo">Ejemplo</span>{% endif %}
+  </div>
+  {% if o.sueldo %}<div class="sueldo">{{ o.sueldo }}</div>{% endif %}
+  <div class="vence">Vence el {{ o.fecha_vencimiento|date:"d/m/Y" }}</div>
+</a>

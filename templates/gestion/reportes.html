@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Indicadores · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="acciones" style="justify-content:space-between">
+  <h1>Indicadores del servicio</h1>
+  <a class="boton secundario chico" href="{% url 'gestion:exportar_csv' %}">Descargar en Excel (CSV)</a>
+</div>
+{% include "gestion/_submenu.html" %}
+<div class="indicadores">
+  {% for n, nombre, valor, detalle in indicadores %}
+    <div class="indicador"><span class="n">{{ n }}</span><b>{{ valor }}</b>{{ nombre }}<br><small>{{ detalle }}</small></div>
+  {% endfor %}
+</div>
+
+<h2>Actividad por semana (últimas 8)</h2>
+<div class="leyenda"><span><i style="background:var(--azul)"></i>Jóvenes nuevos</span><span><i style="background:var(--acento)"></i>Ofertas publicadas</span><span><i style="background:var(--verde)"></i>Postulaciones</span></div>
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table class="barras">
+  <thead><tr><th>Semana del</th><th>Jóvenes</th><th>Ofertas</th><th>Postulaciones</th><th class="barra-celda">Gráfico</th></tr></thead>
+  <tbody>
+  {% for s in semanas %}
+    <tr>
+      <td>{{ s.semana|date:"d/m" }}</td><td>{{ s.jovenes }}</td><td>{{ s.ofertas }}</td><td>{{ s.postulaciones }}</td>
+      <td class="barra-celda">
+        <div class="barra-h" style="width:{% widthratio s.jovenes maximo 100 %}%"></div>
+        <div class="barra-h o" style="width:{% widthratio s.ofertas maximo 100 %}%"></div>
+        <div class="barra-h p" style="width:{% widthratio s.postulaciones maximo 100 %}%"></div>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="rejilla" style="margin-top:20px">
+  <div class="tarjeta"><h3>Ofertas vigentes por fuente</h3>
+    <table>{% for n, c in fuentes %}<tr><td>{{ n }}</td><td style="text-align:right"><b>{{ c }}</b></td></tr>{% empty %}<tr><td>Sin datos</td></tr>{% endfor %}</table>
+    <p style="font-size:.82rem;color:var(--suave)">Muestra cuánto de la oferta dispersa (redes, avisos) ya se concentra en la plataforma.</p></div>
+  <div class="tarjeta"><h3>Ofertas vigentes por rubro</h3>
+    <table>{% for n, c in rubros %}<tr><td>{{ n }}</td><td style="text-align:right"><b>{{ c }}</b></td></tr>{% empty %}<tr><td>Sin datos</td></tr>{% endfor %}</table></div>
+</div>
+<p style="font-size:.85rem;color:var(--suave)">Los indicadores 7 (disponibilidad), 8 (tiempo de carga) y 11 (satisfacción) se miden fuera del sistema: monitoreo del servidor, pruebas de rendimiento y encuesta en línea.</p>
+{% endblock %}

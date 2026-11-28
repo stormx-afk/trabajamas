@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}{% if oferta %}Editar{% else %}Publicar{% endif %} oferta · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="formulario-angosto" style="max-width:680px">
+  <h1>{% if oferta %}Editar oferta{% else %}Publicar una oferta{% endif %}</h1>
+  <div class="aviso">Tu oferta pasa por revisión antes de publicarse (normalmente el mismo día). No se aceptan ofertas que cobren a los postulantes.
+    Si es una práctica, elige el tipo correcto: las prácticas tienen reglas propias (Ley N.° 28518).</div>
+  <form method="post" class="tarjeta" novalidate>{% csrf_token %}
+    {% include "_form.html" %}
+    <button class="boton ancho" type="submit">Enviar a revisión</button>
+  </form>
+</div>
+{% endblock %}

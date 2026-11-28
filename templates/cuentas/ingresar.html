@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Ingresar · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="formulario-angosto tarjeta">
+  <h1>Ingresar</h1>
+  <form method="post">{% csrf_token %}
+    {% include "_form.html" %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="boton ancho" type="submit">Ingresar</button>
+  </form>
+  <p style="margin-top:14px">¿No tienes cuenta? <a href="{% url 'cuentas:registro' %}">Créala aquí</a>, toma menos de 3 minutos.</p>
+</div>
+{% endblock %}

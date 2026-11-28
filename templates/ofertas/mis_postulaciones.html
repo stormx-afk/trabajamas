@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Mis postulaciones · Trabaja+{% endblock %}
+{% block contenido %}
+<h1>Mis postulaciones</h1>
+{% for p in postulaciones %}
+  <div class="tarjeta">
+    <div class="acciones" style="justify-content:space-between">
+      <div>
+        <h3 style="margin:0"><a href="{{ p.oferta.get_absolute_url }}">{{ p.oferta.titulo }}</a></h3>
+        <div style="color:var(--suave);font-size:.92rem">{{ p.oferta.empleador }} · postulaste el {{ p.creada|date:"d/m/Y" }}</div>
+      </div>
+      <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
+    </div>
+    <details style="margin-top:8px">
+      <summary>Historial (último cambio: {{ p.actualizada|date:"d/m/Y H:i" }})</summary>
+      <ul class="linea-tiempo">
+        {% for h in p.historial.all %}<li>{{ h.fecha|date:"d/m/Y H:i" }} — {{ h.get_estado_display }}{% if h.nota %} · {{ h.nota }}{% endif %}</li>{% endfor %}
+      </ul>
+    </details>
+  </div>
+{% empty %}
+  <div class="tarjeta vacio">Aún no postulaste a ninguna oferta. <a href="{% url 'ofertas:lista' %}">Buscar ofertas</a></div>
+{% endfor %}
+{% endblock %}

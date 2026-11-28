@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}{{ oferta.titulo }} · Trabaja+{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'ofertas:lista' %}">← Volver a las ofertas</a></p>
+<div class="diseno-detalle">
+  <article class="tarjeta">
+    <h1 style="margin-bottom:4px">{{ oferta.titulo }}</h1>
+    <div class="empleador" style="color:var(--suave);margin-bottom:10px">{{ oferta.empleador }}</div>
+    <div class="datos" style="margin-bottom:14px">
+      <span class="etiqueta">{{ oferta.get_rubro_display }}</span>
+      <span class="etiqueta">{{ oferta.get_zona_display }}</span>
+      <span class="etiqueta">{{ oferta.get_jornada_display }}</span>
+      <span class="etiqueta {% if oferta.es_practica %}practica{% endif %}">{{ oferta.get_tipo_contrato_display }}</span>
+      {% if oferta.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}
+      {% if oferta.es_ejemplo %}<span class="etiqueta ejemplo">Oferta de ejemplo (ficticia)</span>{% endif %}
+    </div>
+    {% if not oferta.vigente %}<div class="aviso">Estado: <span class="estado estado-{{ oferta.estado }}">{{ oferta.get_estado_display }}</span>{% if oferta.motivo_rechazo %} — {{ oferta.motivo_rechazo }}{% endif %}</div>{% endif %}
+    {% if oferta.sueldo %}<p class="sueldo" style="font-size:1.15rem">{{ oferta.sueldo }}</p>{% endif %}
+    <p><b>Vacantes:</b> {{ oferta.vacantes }} · <b>Vence:</b> {{ oferta.fecha_vencimiento|date:"d/m/Y" }}</p>
+    <h2>Descripción</h2>
+    <p>{{ oferta.descripcion|linebreaksbr }}</p>
+    {% if oferta.requisitos %}<h2>Requisitos</h2><p>{{ oferta.requisitos|linebreaksbr }}</p>{% endif %}
+    {% if oferta.fuente != "plataforma" %}
+      <div class="aviso">Esta oferta se tomó de: <b>{{ oferta.get_fuente_display }}</b>{% if oferta.enlace_fuente %} (<a href="{{ oferta.enlace_fuente }}" rel="noopener nofollow" target="_blank">ver publicación original</a>){% endif %}. Un moderador la revisó, pero confirma los datos con el empleador.</div>
+    {% endif %}
+    {% if oferta.es_practica %}<p style="font-size:.88rem;color:var(--suave)">Las prácticas se rigen por la Ley N.° 28518 de Modalidades Formativas Laborales: incluyen subvención económica y convenio.</p>{% endif %}
+  </article>
+
+  <aside>
+    <div class="tarjeta">
+      {% if es_duenio %}
+        <a class="boton ancho" href="{% url 'ofertas:postulantes' oferta.pk %}">Ver postulantes</a>
+      {% elif ya_postulo %}
+        <p><b>Ya postulaste a esta oferta.</b></p>
+        <a class="boton secundario ancho" href="{% url 'ofertas:mis_postulaciones' %}">Ver estado</a>
+      {% elif user.is_authenticated and user.es_joven %}
+        <h3>Postular</h3>
+        <form method="post" action="{% url 'ofertas:postular' oferta.pk %}">{% csrf_token %}
+          {{ form_postular.mensaje }}
+          <button class="boton ancho" style="margin-top:10px" type="submit">Postular con mi perfil</button>
+        </form>
+      {% elif not user.is_authenticated %}
+        <a class="boton ancho" href="{% url 'cuentas:ingresar' %}?next={{ request.path }}">Ingresa para postular</a>
+        <p style="font-size:.88rem;text-align:center">¿Nuevo? <a href="{% url 'cuentas:registro' %}">Crea tu cuenta</a></p>
+      {% endif %}
+      {% if oferta.contacto_whatsapp and not es_duenio %}
+        <a class="boton whatsapp ancho" style="margin-top:10px" target="_blank" rel="noopener"
+           href="https://wa.me/51{{ oferta.contacto_whatsapp }}?text=Hola,%20vi%20su%20oferta%20de%20{{ oferta.titulo|urlencode }}%20en%20Trabaja%2B">Escribir por WhatsApp</a>
+      {% endif %}
+    </div>
+    {% if not es_duenio %}
+    <div class="tarjeta">
+      <details>
+        <summary>¿Algo raro en esta oferta? Repórtala</summary>
+        <form method="post" action="{% url 'ofertas:reportar' oferta.pk %}" style="margin-top:10px">{% csrf_token %}
+          <div class="campo">{{ form_reporte.motivo }}</div>
+          <div class="campo">{{ form_reporte.detalle }}</div>
+          <button class="boton peligro chico" type="submit">Enviar reporte</button>
+        </form>
+      </details>
+      <p style="font-size:.82rem;color:var(--suave);margin-bottom:0">Ningún empleador serio te pedirá dinero para postular.</p>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

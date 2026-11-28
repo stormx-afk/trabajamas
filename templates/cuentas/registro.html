@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Crear cuenta · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="formulario-angosto tarjeta">
+  <h1>Crear cuenta</h1>
+  <p style="color:var(--suave)">Puedes registrarte con tu correo, tu número de WhatsApp o ambos.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="errores-generales" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
+    <div class="campo"><label>{{ form.rol.label }}</label>{{ form.rol }}</div>
+    <div class="dos-columnas">
+      {% for f in form %}{% if f.name == "nombres" or f.name == "apellidos" or f.name == "email" or f.name == "whatsapp" %}
+      <div class="campo"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="error-campo">{{ e }}</div>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    {% for f in form %}{% if f.name == "password1" or f.name == "password2" %}
+      <div class="campo"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<div class="ayuda">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="error-campo">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endfor %}
+    <div class="aviso">
+      <b>Tus datos:</b> los usamos solo para que postules y los empleadores te contacten. Tú eliges qué datos ven
+      en tu perfil y puedes pedir que se corrijan o eliminen en cualquier momento.
+    </div>
+    <div class="campo check">{{ form.acepto }} <label for="{{ form.acepto.id_for_label }}">{{ form.acepto.label }}</label></div>
+    {% for e in form.acepto.errors %}<div class="error-campo" style="margin:-8px 0 12px">Debes aceptar para crear tu cuenta.</div>{% endfor %}
+    <button class="boton ancho" type="submit">Crear cuenta</button>
+  </form>
+</div>
+{% endblock %}

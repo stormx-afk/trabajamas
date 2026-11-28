@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Mi perfil · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="acciones" style="justify-content:space-between">
+  <h1>Mi perfil</h1>
+  <a class="boton secundario" href="{% url 'cuentas:cv' %}">Ver y descargar mi CV</a>
+</div>
+{% if not perfil.completo %}
+  <div class="aviso">Para postular necesitas completar al menos <b>formación</b>, <b>habilidades</b> y <b>zona</b>.</div>
+{% endif %}
+<form method="post" class="tarjeta">{% csrf_token %}
+  {% include "_form.html" %}
+  <button class="boton" type="submit">Guardar perfil</button>
+</form>
+{% endblock %}

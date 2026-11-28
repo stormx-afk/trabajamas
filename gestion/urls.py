@@ -1,0 +1,16 @@
+from django.urls import path
+
+from . import views
+
+app_name = "gestion"
+urlpatterns = [
+    path("", views.panel, name="panel"),
+    path("oferta/<int:pk>/revisar/", views.revisar_oferta, name="revisar_oferta"),
+    path("empresa/<int:pk>/verificar/", views.verificar_empresa, name="verificar_empresa"),
+    path("usuario/<int:pk>/bloquear/", views.bloquear_usuario, name="bloquear_usuario"),
+    path("reporte/<int:pk>/atender/", views.atender_reporte, name="atender_reporte"),
+    path("registrar-oferta/", views.registrar_externa, name="registrar_externa"),
+    path("reportes/", views.reportes, name="reportes"),
+    path("reportes/csv/", views.exportar_csv, name="exportar_csv"),
+    path("auditoria/", views.auditoria, name="auditoria"),
+]

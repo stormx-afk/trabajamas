@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Moderación · Trabaja+{% endblock %}
+{% block contenido %}
+<h1>Moderación</h1>
+{% include "gestion/_submenu.html" %}
+
+<h2>Ofertas por revisar ({{ pendientes|length }})</h2>
+{% for o in pendientes %}
+  <div class="tarjeta">
+    <div class="acciones" style="justify-content:space-between">
+      <div>
+        <h3 style="margin:0"><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a></h3>
+        <div style="color:var(--suave);font-size:.9rem">{{ o.empleador }} · {{ o.get_zona_display }} · {{ o.get_tipo_contrato_display }} · {{ o.sueldo|default:"sin sueldo indicado" }}</div>
+      </div>
+      {% if o.verificada %}<span class="etiqueta verificada">✓ Empresa verificada</span>{% else %}<span class="etiqueta externa">Empresa sin verificar</span>{% endif %}
+    </div>
+    <p style="margin:8px 0">{{ o.descripcion|truncatewords:40 }}</p>
+    <div class="acciones">
+      <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}">{% csrf_token %}
+        <input type="hidden" name="accion" value="aprobar"><button class="boton verde chico" type="submit">Aprobar y publicar</button></form>
+      <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}" class="acciones">{% csrf_token %}
+        <input type="hidden" name="accion" value="rechazar">
+        <input type="text" name="motivo" placeholder="Motivo del rechazo" style="width:220px;padding:6px">
+        <button class="boton peligro chico" type="submit">Rechazar</button></form>
+    </div>
+  </div>
+{% empty %}
+  <p class="vacio">No hay ofertas pendientes.</p>
+{% endfor %}
+
+<h2>Empresas por verificar ({{ empresas|length }})</h2>
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table>
+  <thead><tr><th>Negocio</th><th>RUC</th><th>Contacto</th><th>Zona</th><th></th></tr></thead>
+  <tbody>
+  {% for e in empresas %}
+    <tr>
+      <td>{{ e.nombre }}<div style="font-size:.82rem;color:var(--suave)">{{ e.get_rubro_display }} · {{ e.direccion }}</div></td>
+      <td>{{ e.ruc|default:"—" }}</td>
+      <td>{{ e.contacto_nombre }}<div style="font-size:.82rem">{{ e.usuario.whatsapp|default:"" }} {{ e.usuario.email|default:"" }}</div></td>
+      <td>{{ e.get_zona_display }}</td>
+      <td class="acciones">
+        <form method="post" action="{% url 'gestion:verificar_empresa' e.pk %}">{% csrf_token %}<button class="boton verde chico">Verificar</button></form>
+        <form method="post" action="{% url 'gestion:bloquear_usuario' e.usuario_id %}" data-confirmar="¿Bloquear esta cuenta? Sus ofertas se cerrarán.">{% csrf_token %}<button class="boton peligro chico">Bloquear</button></form>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="vacio">No hay empresas pendientes.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<p style="font-size:.85rem;color:var(--suave)">Para verificar: consulta el RUC en SUNAT o confirma por llamada que el negocio existe y que la persona de contacto trabaja ahí.</p>
+
+<h2>Reportes de usuarios ({{ reportes|length }})</h2>
+{% for r in reportes %}
+  <div class="tarjeta">
+    <b>{{ r.get_motivo_display }}</b> — <a href="{{ r.oferta.get_absolute_url }}">{{ r.oferta.titulo }}</a> ({{ r.oferta.empleador }})
+    {% if r.detalle %}<p style="margin:6px 0">«{{ r.detalle }}»</p>{% endif %}
+    <div style="font-size:.82rem;color:var(--suave)">{{ r.creado|date:"d/m/Y H:i" }}</div>
+    <div class="acciones" style="margin-top:8px">
+      <form method="post" action="{% url 'gestion:atender_reporte' r.pk %}">{% csrf_token %}<input type="hidden" name="accion" value="retirar"><button class="boton peligro chico">Retirar oferta</button></form>
+      <form method="post" action="{% url 'gestion:atender_reporte' r.pk %}">{% csrf_token %}<input type="hidden" name="accion" value="mantener"><button class="boton secundario chico">Mantener (reporte sin fundamento)</button></form>
+    </div>
+  </div>
+{% empty %}<p class="vacio">No hay reportes pendientes.</p>{% endfor %}
+{% endblock %}

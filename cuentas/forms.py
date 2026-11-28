@@ -1,0 +1,91 @@
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
+
+from .models import Empresa, PerfilJoven, Usuario, validar_whatsapp
+
+
+class IngresarForm(AuthenticationForm):
+    username = forms.CharField(label="Correo o número de WhatsApp", max_length=150)
+    error_messages = {
+        "invalid_login": "Datos incorrectos. Revisa tu correo/WhatsApp y contraseña.",
+        "inactive": "Esta cuenta está bloqueada. Escríbenos si crees que es un error.",
+    }
+
+
+class RegistroForm(forms.Form):
+    rol = forms.ChoiceField(
+        label="Quiero",
+        choices=[("joven", "Buscar empleo"), ("empleador", "Publicar ofertas (soy empleador)")],
+        widget=forms.RadioSelect, initial="joven",
+    )
+    nombres = forms.CharField(max_length=80)
+    apellidos = forms.CharField(max_length=80)
+    email = forms.EmailField(label="Correo", required=False)
+    whatsapp = forms.CharField(label="WhatsApp", max_length=9, required=False, validators=[validar_whatsapp],
+                               widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
+    password1 = forms.CharField(label="Contraseña", widget=forms.PasswordInput, help_text="Mínimo 8 caracteres.")
+    password2 = forms.CharField(label="Repite la contraseña", widget=forms.PasswordInput)
+    acepto = forms.BooleanField(
+        label="Acepto los términos de uso y autorizo el tratamiento de mis datos personales según la Ley N.° 29733.",
+    )
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if email and Usuario.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Ya existe una cuenta con este correo.")
+        return email
+
+    def clean_whatsapp(self):
+        numero = (self.cleaned_data.get("whatsapp") or "").strip()
+        if numero and Usuario.objects.filter(whatsapp=numero).exists():
+            raise forms.ValidationError("Ya existe una cuenta con este número.")
+        return numero
+
+    def clean(self):
+        datos = super().clean()
+        if not datos.get("email") and not datos.get("whatsapp") and not self.errors.get("email") and not self.errors.get("whatsapp"):
+            raise forms.ValidationError("Ingresa al menos tu correo o tu número de WhatsApp.")
+        p1, p2 = datos.get("password1"), datos.get("password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        if p1:
+            try:
+                validate_password(p1)
+            except forms.ValidationError as e:
+                self.add_error("password1", e)
+        return datos
+
+    def save(self):
+        d = self.cleaned_data
+        usuario = Usuario(
+            rol=d["rol"], first_name=d["nombres"], last_name=d["apellidos"],
+            email=d["email"] or None, whatsapp=d["whatsapp"] or None,
+            acepto_tratamiento_datos=timezone.now(),
+        )
+        usuario.set_password(d["password1"])
+        usuario.save()
+        if usuario.es_joven:
+            PerfilJoven.objects.create(usuario=usuario, nombres=d["nombres"], apellidos=d["apellidos"])
+        return usuario
+
+
+class PerfilJovenForm(forms.ModelForm):
+    class Meta:
+        model = PerfilJoven
+        fields = ["nombres", "apellidos", "fecha_nacimiento", "zona", "sobre_mi", "formacion", "experiencia",
+                  "habilidades", "mostrar_whatsapp", "mostrar_correo", "mostrar_edad"]
+        widgets = {
+            "fecha_nacimiento": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "sobre_mi": forms.Textarea(attrs={"rows": 3}),
+            "formacion": forms.Textarea(attrs={"rows": 3}),
+            "experiencia": forms.Textarea(attrs={"rows": 3}),
+            "habilidades": forms.TextInput(),
+        }
+
+
+class EmpresaForm(forms.ModelForm):
+    class Meta:
+        model = Empresa
+        fields = ["nombre", "ruc", "rubro", "zona", "direccion", "contacto_nombre"]

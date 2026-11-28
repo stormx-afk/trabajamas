@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Registrar oferta externa · Trabaja+{% endblock %}
+{% block contenido %}
+<h1>Registrar oferta externa</h1>
+{% include "gestion/_submenu.html" %}
+<div class="formulario-angosto" style="max-width:680px">
+  <div class="aviso">Usa este formulario para pasar a Trabaja+ las ofertas vistas en grupos de Facebook, WhatsApp, otras webs o en los avisos
+    físicos (por ejemplo, frente a la riel). Antes de registrarla, confirma con el empleador que la oferta sigue vigente y que acepta que se publique.</div>
+  <form method="post" class="tarjeta" novalidate>{% csrf_token %}
+    {% include "_form.html" %}
+    <button class="boton ancho" type="submit">Registrar y publicar</button>
+  </form>
+</div>
+{% endblock %}

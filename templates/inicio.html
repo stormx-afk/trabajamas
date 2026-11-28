@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block contenido %}
+<section class="portada">
+  <h1>Las ofertas de trabajo de Puno, en un solo lugar</h1>
+  <p>Reunimos los empleos y prácticas que hoy están dispersos en grupos de Facebook, WhatsApp, páginas web y avisos frente a la riel. Revisamos cada oferta antes de publicarla y puedes postular desde tu celular.</p>
+  <div class="cifras">
+    <div><b>{{ total_vigentes }}</b><span>ofertas vigentes</span></div>
+    <div><b>{{ total_empresas }}</b><span>empleadores registrados con ofertas</span></div>
+  </div>
+  <form class="buscador-rapido" method="get" action="{% url 'ofertas:lista' %}" role="search">
+    <input type="text" name="q" placeholder="¿Qué trabajo buscas? Ej.: mesero, ventas" aria-label="Buscar">
+    {{ filtro.zona }}
+    <button class="boton" type="submit">Buscar</button>
+  </form>
+</section>
+
+{% if rubros %}
+<h2>Buscar por rubro</h2>
+<div class="rubros" style="margin-bottom:24px">
+  {% for clave, nombre, n in rubros %}<a href="{% url 'ofertas:lista' %}?rubro={{ clave }}">{{ nombre }} <b>{{ n }}</b></a>{% endfor %}
+</div>
+{% endif %}
+
+<div class="acciones" style="justify-content:space-between;margin-bottom:10px">
+  <h2 style="margin:0">Ofertas recientes</h2>
+  <a href="{% url 'ofertas:lista' %}">Ver todas →</a>
+</div>
+<div class="rejilla">
+  {% for o in ultimas %}{% include "_tarjeta_oferta.html" %}{% empty %}<p class="vacio">Todavía no hay ofertas publicadas.</p>{% endfor %}
+</div>
+
+<div class="rejilla" style="margin-top:28px">
+  <div class="tarjeta">
+    <h3>¿Buscas trabajo?</h3>
+    <p>Crea tu perfil una vez, genera tu CV y postula con un clic. Ves en qué estado está cada postulación.</p>
+    <a class="boton" href="{% url 'cuentas:registro' %}?rol=joven">Crear mi cuenta</a>
+  </div>
+  <div class="tarjeta">
+    <h3>¿Tienes un negocio?</h3>
+    <p>Publica tus ofertas gratis y recibe postulantes con su CV. Verificamos tu negocio para que los jóvenes confíen.</p>
+    <a class="boton secundario" href="{% url 'cuentas:registro' %}?rol=empleador">Publicar ofertas</a>
+  </div>
+  <div class="tarjeta">
+    <h3>Ofertas seguras</h3>
+    <p>Un moderador revisa cada oferta. Si algo te parece sospechoso, repórtalo. <b>Nunca pagues para postular.</b></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trabaja+: ofertas de empleo y prácticas en Puno, reunidas y revisadas en un solo lugar.">
+  <meta name="theme-color" content="#1d3a6e">
+  <title>{% block titulo %}Trabaja+ · Empleo para jóvenes en Puno{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
+  <script src="{% static 'js/app.js' %}" defer></script>
+</head>
+<body>
+<header class="barra">
+  <div class="contenedor">
+    <a class="logo" href="{% url 'inicio' %}">Trabaja<span>+</span></a>
+    <button class="menu-boton" aria-expanded="false" aria-controls="menu">Menú</button>
+    <nav class="menu" id="menu" aria-label="Menú principal">
+      <a href="{% url 'ofertas:lista' %}">Ofertas</a>
+      {% if user.is_authenticated %}
+        {% if user.es_joven %}
+          <a href="{% url 'ofertas:mis_postulaciones' %}">Mis postulaciones</a>
+          <a href="{% url 'cuentas:perfil' %}">Mi perfil</a>
+        {% elif user.es_empleador %}
+          <a href="{% url 'ofertas:panel_empleador' %}">Mis ofertas</a>
+          <a class="destacado" href="{% url 'ofertas:publicar' %}">Publicar oferta</a>
+        {% endif %}
+        {% if user.es_moderador %}
+          <a href="{% url 'gestion:panel' %}">Moderación</a>
+          <a href="{% url 'gestion:reportes' %}">Reportes</a>
+        {% endif %}
+        <form method="post" action="{% url 'cuentas:salir' %}" style="display:inline">{% csrf_token %}
+          <button class="enlace" type="submit">Salir</button>
+        </form>
+      {% else %}
+        <a href="{% url 'cuentas:ingresar' %}">Ingresar</a>
+        <a class="destacado" href="{% url 'cuentas:registro' %}">Crear cuenta</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="contenedor">
+  {% if messages %}
+    <ul class="mensajes" role="status">
+      {% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% block contenido %}{% endblock %}
+</main>
+
+<footer class="pie">
+  <div class="contenedor">
+    Trabaja+ · Prototipo académico — Sistemas Administrativos I, UNA Puno, 2026.
+    Las ofertas marcadas como «Ejemplo» son ficticias. Nunca pagues para postular a un empleo.
+  </div>
+</footer>
+</body>
+</html>

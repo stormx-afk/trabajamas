@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Postulantes · {{ oferta.titulo }}{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'ofertas:panel_empleador' %}">← Mis ofertas</a></p>
+<h1>Postulantes: {{ oferta.titulo }}</h1>
+{% for p in postulaciones %}
+  {% with pf=p.joven.perfil %}
+  <div class="tarjeta">
+    <div class="acciones" style="justify-content:space-between">
+      <div>
+        <h3 style="margin:0">{{ pf.nombres }} {{ pf.apellidos }}</h3>
+        <div style="color:var(--suave);font-size:.9rem">{{ pf.get_zona_display }}{% if pf.mostrar_edad and pf.edad %} · {{ pf.edad }} años{% endif %} · postuló el {{ p.creada|date:"d/m/Y" }}</div>
+      </div>
+      <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
+    </div>
+    {% if pf.habilidades %}<div class="datos" style="margin-top:8px">{% for h in pf.lista_habilidades %}<span class="etiqueta">{{ h }}</span>{% endfor %}</div>{% endif %}
+    {% if p.mensaje %}<p style="margin:10px 0 0;font-style:italic">«{{ p.mensaje }}»</p>{% endif %}
+    <div class="acciones" style="margin-top:12px">
+      <a class="boton secundario chico" href="{% url 'cuentas:cv_de' p.joven_id %}">Ver CV</a>
+      {% if pf.mostrar_whatsapp and p.joven.whatsapp %}
+        <a class="boton whatsapp chico" target="_blank" rel="noopener" href="https://wa.me/51{{ p.joven.whatsapp }}">WhatsApp</a>
+      {% endif %}
+      {% if pf.mostrar_correo and p.joven.email %}<a class="boton secundario chico" href="mailto:{{ p.joven.email }}">Correo</a>{% endif %}
+      <form method="post" action="{% url 'ofertas:cambiar_estado' p.pk %}" class="acciones">{% csrf_token %}
+        <select name="estado" aria-label="Nuevo estado" style="width:auto;padding:6px">
+          {% for v, n in estados %}<option value="{{ v }}" {% if p.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+        <button class="boton chico" type="submit">Actualizar</button>
+      </form>
+    </div>
+  </div>
+  {% endwith %}
+{% empty %}
+  <div class="tarjeta vacio">Aún no hay postulantes para esta oferta.</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Mi negocio · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="formulario-angosto">
+  <h1>Datos de mi negocio</h1>
+  {% if empresa and empresa.verificada %}
+    <p><span class="etiqueta verificada">✓ Negocio verificado</span></p>
+  {% elif empresa %}
+    <div class="aviso">Tu negocio está pendiente de verificación. Tus ofertas igual pasan por revisión antes de publicarse.</div>
+  {% endif %}
+  <form method="post" class="tarjeta">{% csrf_token %}
+    {% include "_form.html" %}
+    <button class="boton ancho" type="submit">Guardar</button>
+  </form>
+</div>
+{% endblock %}

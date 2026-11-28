@@ -1,0 +1,136 @@
+from django.conf import settings
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+
+from cuentas.models import Empresa, validar_whatsapp
+from .catalogos import FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, ZONAS
+
+
+class OfertaQuerySet(models.QuerySet):
+    def vigentes(self):
+        return self.filter(estado=Oferta.Estado.PUBLICADA, fecha_vencimiento__gte=timezone.localdate())
+
+
+class Oferta(models.Model):
+    class Estado(models.TextChoices):
+        REVISION = "revision", "En revisión"
+        PUBLICADA = "publicada", "Publicada"
+        RECHAZADA = "rechazada", "Rechazada"
+        CERRADA = "cerrada", "Cerrada"
+
+    empresa = models.ForeignKey(Empresa, null=True, blank=True, on_delete=models.CASCADE, related_name="ofertas",
+                                help_text="Vacío si la registró un moderador desde una fuente externa.")
+    nombre_empleador = models.CharField(max_length=120, blank=True,
+                                        help_text="Solo para ofertas de fuente externa sin empresa registrada.")
+    titulo = models.CharField("puesto", max_length=120)
+    rubro = models.CharField(max_length=20, choices=RUBROS)
+    zona = models.CharField(max_length=20, choices=ZONAS)
+    tipo_contrato = models.CharField("tipo", max_length=15, choices=TIPOS_CONTRATO, default="empleo")
+    jornada = models.CharField(max_length=10, choices=JORNADAS)
+    sueldo = models.CharField(max_length=60, blank=True, help_text="Ej.: S/ 1,130 mensual, S/ 50 por día, a tratar")
+    vacantes = models.PositiveSmallIntegerField(default=1)
+    descripcion = models.TextField("descripción del trabajo")
+    requisitos = models.TextField(blank=True)
+    contacto_whatsapp = models.CharField("WhatsApp de contacto", max_length=9, blank=True, validators=[validar_whatsapp])
+    fuente = models.CharField(max_length=15, choices=FUENTES, default="plataforma")
+    enlace_fuente = models.URLField("enlace de origen", blank=True)
+    fecha_vencimiento = models.DateField("vence el")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.REVISION)
+    motivo_rechazo = models.CharField(max_length=200, blank=True)
+    es_ejemplo = models.BooleanField(default=False, help_text="Oferta ficticia para la demostración.")
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="ofertas_creadas")
+    revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    fecha_revision = models.DateTimeField(null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    objects = OfertaQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-creada"]
+        indexes = [models.Index(fields=["estado", "fecha_vencimiento"]), models.Index(fields=["rubro", "zona"])]
+
+    def __str__(self):
+        return f"{self.titulo} – {self.empleador}"
+
+    def get_absolute_url(self):
+        return reverse("ofertas:detalle", args=[self.pk])
+
+    @property
+    def empleador(self):
+        return self.empresa.nombre if self.empresa else (self.nombre_empleador or "Empleador no indicado")
+
+    @property
+    def vigente(self):
+        return self.estado == self.Estado.PUBLICADA and self.fecha_vencimiento >= timezone.localdate()
+
+    @property
+    def verificada(self):
+        return bool(self.empresa and self.empresa.verificada)
+
+    @property
+    def es_practica(self):
+        return self.tipo_contrato != "empleo"
+
+
+class Postulacion(models.Model):
+    class Estado(models.TextChoices):
+        ENVIADA = "enviada", "Enviada"
+        VISTA = "vista", "Vista por el empleador"
+        ENTREVISTA = "entrevista", "Citado a entrevista"
+        SELECCIONADA = "seleccionada", "Seleccionado"
+        NO_SELECCIONADA = "no_seleccionada", "No seleccionado"
+
+    oferta = models.ForeignKey(Oferta, on_delete=models.CASCADE, related_name="postulaciones")
+    joven = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="postulaciones")
+    mensaje = models.TextField("mensaje al empleador", blank=True, max_length=500)
+    estado = models.CharField(max_length=16, choices=Estado.choices, default=Estado.ENVIADA)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-creada"]
+        constraints = [models.UniqueConstraint(fields=["oferta", "joven"], name="una_postulacion_por_oferta")]
+
+    def __str__(self):
+        return f"{self.joven} → {self.oferta.titulo}"
+
+    def cambiar_estado(self, nuevo, usuario, nota=""):
+        self.estado = nuevo
+        self.save(update_fields=["estado", "actualizada"])
+        HistorialPostulacion.objects.create(postulacion=self, estado=nuevo, cambiado_por=usuario, nota=nota)
+
+
+class HistorialPostulacion(models.Model):
+    """Trazabilidad: quién cambió el estado y cuándo (RF4)."""
+
+    postulacion = models.ForeignKey(Postulacion, on_delete=models.CASCADE, related_name="historial")
+    estado = models.CharField(max_length=16, choices=Postulacion.Estado.choices)
+    cambiado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    nota = models.CharField(max_length=200, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["fecha"]
+
+
+class Reporte(models.Model):
+    """Un usuario avisa que una oferta parece falsa o tiene problemas."""
+
+    class Motivo(models.TextChoices):
+        FALSA = "falsa", "Parece falsa o estafa"
+        COBRO = "cobro", "Piden dinero para postular"
+        VENCIDA = "vencida", "Ya no está disponible"
+        ABUSIVA = "abusiva", "Condiciones abusivas o ilegales"
+        OTRO = "otro", "Otro"
+
+    oferta = models.ForeignKey(Oferta, on_delete=models.CASCADE, related_name="reportes")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    motivo = models.CharField(max_length=10, choices=Motivo.choices)
+    detalle = models.CharField(max_length=300, blank=True)
+    atendido = models.BooleanField(default=False)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["atendido", "-creado"]

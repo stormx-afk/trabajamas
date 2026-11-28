@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}CV de {{ perfil }} · Trabaja+{% endblock %}
+{% block contenido %}
+<div class="acciones no-imprimir" style="margin-bottom:14px">
+  <button class="boton" data-imprimir type="button">Descargar en PDF</button>
+  {% if es_propio %}<a class="boton secundario" href="{% url 'cuentas:perfil' %}">Editar mis datos</a>{% endif %}
+  <span class="ayuda" style="color:var(--suave);font-size:.85rem">En la ventana de impresión elige «Guardar como PDF».</span>
+</div>
+<article class="cv">
+  <h1>{{ perfil.nombres }} {{ perfil.apellidos }}</h1>
+  <div class="contacto">
+    {% if es_propio or perfil.mostrar_whatsapp %}{% if u.whatsapp %}WhatsApp: {{ u.whatsapp }} · {% endif %}{% endif %}
+    {% if es_propio or perfil.mostrar_correo %}{% if u.email %}{{ u.email }} · {% endif %}{% endif %}
+    {% if perfil.zona %}{{ perfil.get_zona_display }}, Puno{% endif %}
+    {% if perfil.edad and perfil.mostrar_edad or perfil.edad and es_propio %} · {{ perfil.edad }} años{% endif %}
+  </div>
+  {% if perfil.sobre_mi %}<h2>Perfil</h2><p>{{ perfil.sobre_mi|linebreaksbr }}</p>{% endif %}
+  <h2>Formación</h2>
+  <ul>{% for l in perfil.formacion.splitlines %}{% if l.strip %}<li>{{ l }}</li>{% endif %}{% empty %}<li>Sin registrar</li>{% endfor %}</ul>
+  <h2>Experiencia</h2>
+  <ul>{% for l in perfil.experiencia.splitlines %}{% if l.strip %}<li>{{ l }}</li>{% endif %}{% empty %}<li>Sin experiencia registrada</li>{% endfor %}</ul>
+  <h2>Habilidades</h2>
+  <p>{{ perfil.habilidades|default:"Sin registrar" }}</p>
+  <p style="color:var(--suave);font-size:.8rem;margin-top:26px">CV generado en Trabaja+ · {% now "d/m/Y" %}</p>
+</article>
+{% endblock %}

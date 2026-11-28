@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoría · Trabaja+{% endblock %}
+{% block contenido %}
+<h1>Registro de auditoría</h1>
+{% include "gestion/_submenu.html" %}
+<p style="color:var(--suave)">Cada acción importante queda registrada: quién la hizo, qué hizo y cuándo. Últimos 200 registros.</p>
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table>
+  <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Sobre</th><th>Detalle</th></tr></thead>
+  <tbody>
+  {% for r in registros %}
+    <tr><td style="white-space:nowrap">{{ r.fecha|date:"d/m/Y H:i" }}</td><td>{{ r.usuario|default:"Visitante" }}</td><td>{{ r.accion }}</td><td>{{ r.objeto }}</td><td>{{ r.detalle }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="vacio">Sin registros.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
