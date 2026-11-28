@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Mis avisos · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso" style="max-width:720px">
+  <h1>Mis avisos</h1>
+  {% for a in avisos %}
+    <a class="aviso-item{% if not a.leida %} nuevo{% endif %}" href="{{ a.enlace|default:'#' }}">
+      <span class="punto-aviso" aria-hidden="true"></span>
+      <span class="texto-aviso">{{ a.texto }}<small>{{ a.creada|date:"d/m/Y H:i" }}</small></span>
+    </a>
+  {% empty %}
+    <div class="tarjeta vacio">No tienes avisos todavía. Aquí te avisaremos cuando cambie el estado de tus postulaciones o de tus ofertas.</div>
+  {% endfor %}
+</div>
+{% endblock %}

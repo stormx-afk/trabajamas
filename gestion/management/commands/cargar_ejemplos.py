@@ -15,7 +15,14 @@ from gestion.models import registrar
 from ofertas.catalogos import RUBROS_ANTERIORES
 from ofertas.models import Oferta, Postulacion, Reporte, TipoEmpleo
 
-CLAVE_DEMO = "TrabajaMas2026"
+import os
+import secrets
+
+
+def clave_demo():
+    """La contraseña de las cuentas de prueba NO está en el código (el repositorio es público).
+    Se toma de la variable de entorno CLAVE_DEMO; si no existe, se genera una al azar y se muestra en la consola."""
+    return os.environ.get("CLAVE_DEMO") or ("Demo-" + secrets.token_urlsafe(9))
 
 EMPRESAS = [
     # (nombre, rubro, zona, contacto, whatsapp, ruc, verificada)
@@ -147,6 +154,55 @@ OFERTAS_NACIONALES = [
      "S/ 1,600 mensual", "Seguimiento de expedientes y atención a clientes.", "Bachiller o estudiante de últimos ciclos de Derecho."),
 ]
 
+# Más ofertas simuladas, con empresas ficticias, para que la demostración se vea completa
+OFERTAS_SIMULADAS_EXTRA = [
+    # (titulo, empleador, rubro, jornada, tipos, distrito, sueldo, descripcion, requisitos, fuente, detalle_fuente)
+    ("Ejecutivo(a) de ventas corporativas", "Distribuidora Andina del Sur S.A.C.", "comercio", "diurna",
+     ["tiempo_completo", "permanente"], "150131", "S/ 2,000 + comisiones",
+     "Prospección de clientes empresariales, visitas y seguimiento de cartera en Lima.",
+     "Experiencia mínima de 1 año en ventas B2B. Licencia de conducir (deseable).", "plataforma", ""),
+    ("Auxiliar contable", "Contadores Asociados Huamán & Ríos", "administracion", "diurna",
+     ["tiempo_completo", "tecnico"], "150140", "S/ 1,600 mensual",
+     "Registro de compras y ventas, conciliaciones bancarias y apoyo en declaraciones mensuales.",
+     "Técnico o estudiante de Contabilidad. Manejo de Excel intermedio y PLE.", "plataforma", ""),
+    ("Recepcionista de clínica", "Policlínico San Gabriel", "salud", "manana",
+     ["medio_tiempo"], "040103", "S/ 1,000 mensual",
+     "Atención al paciente, programación de citas y cobranza.",
+     "Secundaria completa. Buen trato y manejo de computadora.", "facebook", "Grupo «Trabajos en Arequipa – Ofertas»"),
+    ("Cocinero(a) para restaurante turístico", "Restaurante Sabores del Ande", "gastronomia", "tarde",
+     ["tiempo_completo", "tecnico"], "080108", "S/ 1,800 mensual",
+     "Preparación de carta novoandina y apoyo en inventario de cocina.",
+     "Formación en cocina y 1 año de experiencia.", "aviso_fisico", "Aviso en la puerta del local, Av. El Sol"),
+    ("Conductor(a) repartidor(a) categoría A-IIb", "Transportes Rápidos del Norte", "transporte", "manana",
+     ["tiempo_completo", "permanente"], "140101", "S/ 1,900 mensual",
+     "Reparto de mercadería a bodegas y minimarkets de Chiclayo.",
+     "Licencia A-IIb vigente y récord de conductor limpio.", "whatsapp", "Grupo «Chamba Chiclayo y Lambayeque»"),
+    ("Practicante de ingeniería industrial", "Lácteos Valle Verde", "ingenieria", "diurna",
+     ["tiempo_completo"], "060101", "Subvención S/ 1,130", "Apoyo en control de calidad y mejora de procesos en planta.",
+     "Estudiante de últimos ciclos de Ingeniería Industrial.", "bolsa_univ", "Bolsa de trabajo de universidad local"),
+    ("Agente de seguridad para almacén", "Vigilancia Integral Paracas", "seguridad", "nocturna",
+     ["tiempo_completo", "temporal"], "110101", "S/ 1,450 mensual",
+     "Control de accesos y rondas en almacén agroexportador.", "Curso SUCAMEC vigente.", "plataforma", ""),
+    ("Técnico(a) en enfermería", "Centro Médico Amazonía", "salud", "flexible",
+     ["tiempo_completo", "tecnico"], "160101", "S/ 1,700 mensual", "Apoyo en tópico y hospitalización, turnos rotativos.",
+     "Título de técnico en Enfermería.", "plataforma", ""),
+    ("Docente de inglés", "Instituto de Idiomas Heroica", "educacion", "tarde",
+     ["medio_tiempo", "profesional"], "230101", "S/ 30 por hora", "Clases para niños y adolescentes, niveles básico e intermedio.",
+     "Inglés avanzado certificado.", "facebook", "Página «Empleos Tacna»"),
+    ("Operario(a) de limpieza", "Servicios Generales Kuélap", "servicios", "manana",
+     ["medio_tiempo", "permanente"], "010101", "S/ 800 mensual", "Limpieza de oficinas administrativas.",
+     "Mayor de 18 años, puntualidad.", "aviso_fisico", "Aviso en la plaza de armas"),
+    ("Desarrollador(a) web junior", "Pixel Norte Estudio Digital", "tecnologia", "flexible",
+     ["tiempo_completo", "profesional"], "130111", "S/ 2,500 mensual", "Desarrollo y mantenimiento de páginas web para clientes.",
+     "Conocimientos de HTML, CSS, JavaScript y Python o PHP.", "plataforma", ""),
+    ("Asistente de campo agrícola", "Fundo Las Palmeras", "agricultura", "manana",
+     ["temporal", "por_contrato"], "110101", "S/ 60 por día", "Apoyo en riego, fertilización y cosecha de uva.",
+     "Disponibilidad inmediata.", "whatsapp", "Grupo «Trabajo en el campo – Ica»"),
+    ("Asesor(a) legal laboral", "Consultora Jurídica Rímac", "derecho", "diurna",
+     ["por_contrato", "profesional"], "150110", "S/ 3,200 mensual", "Absolver consultas laborales y elaborar contratos.",
+     "Abogado(a) colegiado(a) con experiencia en derecho laboral.", "plataforma", ""),
+]
+
 # Origen realista de las ofertas recopiladas (nombres de grupos y lugares ficticios)
 ORIGENES = {
     "Vendedora para tienda de abarrotes": ("aviso_fisico", "Aviso pegado en la puerta de la tienda, Jr. Deza", 3),
@@ -198,6 +254,20 @@ class Command(BaseCommand):
                               revisado_por=mod, fecha_revision=timezone.now(), contacto_whatsapp=f"95110050{i}"))
             if creada:
                 o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        for i, (titulo, empleador, rubro, jornada, tipos, distrito, sueldo, desc, req, fuente, detalle) in \
+                enumerate(OFERTAS_SIMULADAS_EXTRA):
+            o, creada = Oferta.objects.get_or_create(
+                titulo=titulo, es_ejemplo=True,
+                defaults=dict(nombre_empleador=empleador, rubro=rubro, jornada=jornada, distrito_id=distrito,
+                              sueldo=sueldo, descripcion=desc, requisitos=req, fuente=fuente, fuente_detalle=detalle,
+                              estado="publicada", fecha_publicacion_original=None if fuente == "plataforma" else hoy - timedelta(days=1 + i % 5),
+                              fecha_vencimiento=hoy + timedelta(days=10 + (i * 7) % 35), creado_por=mod,
+                              revisado_por=mod, fecha_revision=timezone.now()))
+            if creada:
+                o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        # Las ofertas simuladas no llevan números de WhatsApp inventados (podrían ser de personas reales):
+        # el botón usa el número de demostración configurado en WHATSAPP_DEMO.
+        Oferta.objects.filter(es_ejemplo=True).exclude(contacto_whatsapp="").update(contacto_whatsapp="")
         for titulo, (fuente, detalle, dias) in ORIGENES.items():
             Oferta.objects.filter(titulo=titulo, es_ejemplo=True, fuente_detalle="").update(
                 fuente=fuente, fuente_detalle=detalle, fecha_publicacion_original=hoy - timedelta(days=dias))
@@ -221,8 +291,18 @@ class Command(BaseCommand):
         for (nom, ape, wsp, correo, *_r), dni in zip(JOVENES, DNI_JOVENES):
             Usuario.objects.filter(rol="joven", username=correo or wsp).update(documento=dni)
 
+    def actualizar_claves(self):
+        """Si existe CLAVE_DEMO, todas las cuentas de prueba (moderador y empresas demo) pasan a usarla."""
+        if not os.environ.get("CLAVE_DEMO"):
+            return
+        for u in Usuario.objects.filter(username__in=["moderador"]) | Usuario.objects.filter(
+                username__endswith="@demo.trabajamas"):
+            u.set_password(os.environ["CLAVE_DEMO"])
+            u.save(update_fields=["password"])
+
     @transaction.atomic
     def handle(self, *args, **opts):
+        CLAVE_DEMO = clave_demo()
         random.seed(7)
         if opts["borrar"]:
             Postulacion.objects.filter(oferta__es_ejemplo=True).delete()
@@ -231,6 +311,7 @@ class Command(BaseCommand):
             Usuario.objects.filter(email__endswith="@ejemplo.pe").delete()
             Usuario.objects.filter(whatsapp__startswith="951100").delete()
         if Oferta.objects.filter(es_ejemplo=True).exists():
+            self.actualizar_claves()
             self.asignar_documentos()
             mod = Usuario.objects.filter(username="moderador").first()
             self.actualizar_ejemplos(mod)
@@ -326,6 +407,7 @@ class Command(BaseCommand):
 
         self.asignar_documentos()
         self.actualizar_ejemplos(mod)
+        self.actualizar_claves()
         Reporte.objects.create(oferta=ofertas[17], motivo="vencida", detalle="Llamé y me dijeron que ya no buscan.")
         registrar(mod, "Cargó datos de ejemplo", "Sistema", f"{len(ofertas)} ofertas, {len(jovenes)} jóvenes")
 

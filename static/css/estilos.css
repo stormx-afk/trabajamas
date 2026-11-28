@@ -346,3 +346,24 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .texto-legal li { margin-bottom: 6px; }
 .pagina-error { text-align: center; padding: 50px 10px; }
 .pagina-error .codigo { font-size: 4rem; font-weight: 900; color: var(--acento); margin: 0; line-height: 1; }
+
+.mensaje-ok { background: #e5f4ec; border-left: 4px solid var(--verde); padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; }
+
+/* ===== Avisos y encuesta ===== */
+.contador-avisos { background: var(--acento); color: #fff; border-radius: 99px; font-size: .72rem; padding: 1px 7px; font-weight: 700; margin-left: 2px; }
+.aviso-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--borde); border-radius: 12px;
+              margin-bottom: 8px; text-decoration: none; color: var(--texto); background: #fff; }
+.aviso-item:hover { border-color: var(--azul); }
+.aviso-item.nuevo { background: #f3f6fc; border-color: #c9d3e6; }
+.punto-aviso { width: 10px; height: 10px; border-radius: 50%; background: #cfd5df; margin-top: 7px; flex: none; }
+.aviso-item.nuevo .punto-aviso { background: var(--acento); }
+.texto-aviso small { display: block; color: var(--suave); font-size: .8rem; margin-top: 2px; }
+.invitacion-encuesta { display: flex; gap: 14px; align-items: center; background: #fff7e6; border: 1px solid #f2dcae;
+                       border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.invitacion-encuesta .emoji { font-size: 1.6rem; }
+.invitacion-encuesta div { flex: 1; } .invitacion-encuesta span { color: var(--suave); font-size: .9rem; }
+.form-encuesta div[id^=id_] { display: flex; flex-wrap: wrap; gap: 8px; }
+.form-encuesta div[id^=id_] > div label { display: flex; gap: 6px; align-items: center; font-weight: 500; border: 1px solid var(--borde);
+                                           padding: 8px 12px; border-radius: 10px; cursor: pointer; background: #fff; }
+.form-encuesta div[id^=id_] > div label:has(input:checked) { border-color: var(--acento); background: #fdecec; }
+.form-encuesta input[type=radio] { width: 16px; height: 16px; }

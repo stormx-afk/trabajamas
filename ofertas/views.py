@@ -4,11 +4,12 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_POST
 
 from cuentas.permisos import solo
-from gestion.models import registrar
+from gestion.models import notificar, registrar
 from .catalogos import RUBROS
 from .forms import FiltroForm, OfertaForm, PostulacionForm, ReporteForm
 from .models import Distrito, Oferta, Postulacion, Provincia
@@ -117,7 +118,7 @@ def detalle(request, pk):
     if not oferta.vigente and not es_duenio and not (u.is_authenticated and u.es_moderador):
         messages.info(request, "Esa oferta ya no está disponible.")
         return redirect("ofertas:lista")
-    ya_postulo = u.is_authenticated and u.es_joven and oferta.postulaciones.filter(joven=u).exists()
+    ya_postulo = u.is_authenticated and u.es_joven and oferta.postulaciones.filter(joven=u).exclude(estado="retirada").exists()
     return render(request, "ofertas/detalle.html", {
         "oferta": oferta, "ya_postulo": ya_postulo, "es_duenio": es_duenio,
         "form_postular": PostulacionForm(), "form_reporte": ReporteForm(),
@@ -129,28 +130,58 @@ def detalle(request, pk):
 def postular(request, pk):
     """Postulación con un clic (RF4)."""
     oferta = get_object_or_404(Oferta.objects.vigentes(), pk=pk)
-    if oferta.postulaciones.filter(joven=request.user).exists():
+    previa = oferta.postulaciones.filter(joven=request.user).first()
+    if previa and previa.estado != Postulacion.Estado.RETIRADA:
         messages.info(request, "Ya postulaste a esta oferta.")
         return redirect(oferta)
     perfil = getattr(request.user, "perfil", None)
     if not perfil or not perfil.completo:
-        messages.warning(request, "Antes de postular completa tu perfil: formación, habilidades y zona.")
+        messages.warning(request, "Antes de postular completa tu perfil: formación, habilidades y el distrito donde vives.")
         return redirect("cuentas:perfil")
     form = PostulacionForm(request.POST)
     if form.is_valid():
-        post = form.save(commit=False)
-        post.oferta, post.joven = oferta, request.user
-        post.save()
-        post.historial.create(estado=post.estado, cambiado_por=request.user, nota="Postulación enviada")
+        if previa:  # había retirado su postulación y vuelve a postular
+            post = previa
+            post.mensaje = form.cleaned_data["mensaje"]
+            post.save(update_fields=["mensaje"])
+            post.cambiar_estado(Postulacion.Estado.ENVIADA, request.user, "Volvió a postular")
+        else:
+            post = form.save(commit=False)
+            post.oferta, post.joven = oferta, request.user
+            post.save()
+            post.historial.create(estado=post.estado, cambiado_por=request.user, nota="Postulación enviada")
         registrar(request.user, "Postuló", oferta)
-        messages.success(request, "¡Postulación enviada! Puedes ver su estado en «Mis postulaciones».")
+        if oferta.empresa:
+            notificar(oferta.empresa.usuario, f"Nuevo postulante para «{oferta.titulo}»: {request.user.get_full_name()}.",
+                      reverse("ofertas:postulantes", args=[oferta.pk]), asunto="Tienes un nuevo postulante")
+        messages.success(request, "¡Postulación enviada! Te avisaremos cuando el empleador la revise.")
     return redirect(oferta)
+
+
+@require_POST
+@solo("joven")
+def retirar(request, pk):
+    """El postulante retira su postulación (puede volver a postular mientras la oferta esté vigente)."""
+    post = get_object_or_404(Postulacion, pk=pk, joven=request.user)
+    if not post.se_puede_retirar:
+        messages.info(request, "Esta postulación ya terminó; no se puede retirar.")
+        return redirect("ofertas:mis_postulaciones")
+    post.cambiar_estado(Postulacion.Estado.RETIRADA, request.user, "El postulante retiró su postulación")
+    registrar(request.user, "Retiró su postulación", post.oferta)
+    if post.oferta.empresa:
+        notificar(post.oferta.empresa.usuario,
+                  f"{request.user.get_full_name()} retiró su postulación a «{post.oferta.titulo}».",
+                  reverse("ofertas:postulantes", args=[post.oferta_id]))
+    messages.success(request, f"Retiraste tu postulación a «{post.oferta.titulo}».")
+    return redirect("ofertas:mis_postulaciones")
 
 
 @solo("joven")
 def mis_postulaciones(request):
+    from gestion.views import ya_respondio
     posts = request.user.postulaciones.select_related("oferta", "oferta__empresa").prefetch_related("historial")
-    return render(request, "ofertas/mis_postulaciones.html", {"postulaciones": posts})
+    return render(request, "ofertas/mis_postulaciones.html", {
+        "postulaciones": posts, "mostrar_encuesta": posts.exists() and not ya_respondio(request.user)})
 
 
 @require_POST
@@ -175,7 +206,10 @@ def panel_empleador(request):
         n_post=Count("postulaciones"),
         n_nuevas=Count("postulaciones", filter=Q(postulaciones__estado="enviada")),
     )
-    return render(request, "ofertas/panel_empleador.html", {"ofertas": ofertas, "empresa": request.user.empresa})
+    from gestion.views import ya_respondio
+    return render(request, "ofertas/panel_empleador.html", {
+        "ofertas": ofertas, "empresa": request.user.empresa,
+        "mostrar_encuesta": ofertas.exists() and not ya_respondio(request.user)})
 
 
 @solo("empleador")
@@ -215,9 +249,11 @@ def postulantes(request, pk):
     for p in posts:
         if p.estado == Postulacion.Estado.ENVIADA:
             p.cambiar_estado(Postulacion.Estado.VISTA, request.user, "El empleador abrió la lista")
+            notificar(p.joven, f"{oferta.empleador} vio tu postulación a «{oferta.titulo}».",
+                      reverse("ofertas:mis_postulaciones"))
     return render(request, "ofertas/postulantes.html", {
         "oferta": oferta, "postulaciones": posts,
-        "estados": [e for e in Postulacion.Estado.choices if e[0] not in ("enviada", "vista")],
+        "estados": [e for e in Postulacion.Estado.choices if e[0] not in ("enviada", "vista", "retirada")],
     })
 
 
@@ -226,8 +262,17 @@ def postulantes(request, pk):
 def cambiar_estado(request, pk):
     post = get_object_or_404(Postulacion, pk=pk, oferta__empresa=request.user.empresa)
     nuevo = request.POST.get("estado")
-    if nuevo in Postulacion.Estado.values:
+    if post.estado == Postulacion.Estado.RETIRADA:
+        messages.info(request, "El postulante retiró esta postulación.")
+    elif nuevo in Postulacion.Estado.values and nuevo not in ("enviada", "retirada") and nuevo != post.estado:
         post.cambiar_estado(nuevo, request.user, request.POST.get("nota", "")[:200])
         registrar(request.user, "Cambió estado de postulación", post, post.get_estado_display())
-        messages.success(request, f"Estado actualizado: {post.get_estado_display()}.")
+        textos = {
+            "entrevista": f"¡Buenas noticias! {post.oferta.empleador} te citó a entrevista para «{post.oferta.titulo}». Revisa tu WhatsApp o correo.",
+            "seleccionada": f"¡Felicitaciones! Fuiste seleccionado(a) para «{post.oferta.titulo}».",
+            "no_seleccionada": f"Tu postulación a «{post.oferta.titulo}» no fue seleccionada esta vez. ¡Sigue postulando!",
+        }
+        notificar(post.joven, textos.get(nuevo, f"Tu postulación a «{post.oferta.titulo}» cambió a: {post.get_estado_display()}."),
+                  reverse("ofertas:mis_postulaciones"), asunto="Tu postulación cambió de estado")
+        messages.success(request, f"Estado actualizado: {post.get_estado_display()}. Le avisamos al postulante.")
     return redirect("ofertas:postulantes", pk=post.oferta_id)

@@ -90,11 +90,23 @@ class PerfilJovenForm(forms.ModelForm):
 
 
 class EmpresaForm(forms.ModelForm):
-    def __init__(self, *args, **kwargs):
+    email = forms.EmailField(label="Correo de la cuenta", required=False,
+                             help_text="Necesario para recuperar tu contraseña y recibir avisos.")
+
+    def __init__(self, *args, usuario=None, **kwargs):
+        self.usuario = usuario
         super().__init__(*args, **kwargs)
+        if usuario is not None:
+            self.fields["email"].initial = usuario.email
         from ofertas.forms import configurar_ubigeo
         configurar_ubigeo(self, self.instance.distrito if self.instance.pk and self.instance.distrito_id else None,
                           requerido=False)
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if email and Usuario.objects.filter(email__iexact=email).exclude(pk=getattr(self.usuario, "pk", None)).exists():
+            raise forms.ValidationError("Ese correo ya está registrado en otra cuenta.")
+        return email
 
     class Meta:
         model = Empresa
@@ -176,7 +188,7 @@ class EmpleadorCuentaForm(forms.Form):
     rubro = forms.ChoiceField(choices=RUBROS)
     whatsapp = forms.CharField(label="WhatsApp", max_length=9, validators=[validar_whatsapp],
                                widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
-    email = forms.EmailField(label="Correo", required=False)
+    email = forms.EmailField(label="Correo", help_text="Lo usamos para avisarte de nuevos postulantes y para recuperar tu contraseña.")
     password1 = forms.CharField(label="Crea tu contraseña", widget=forms.PasswordInput, help_text="Mínimo 8 caracteres.")
     password2 = forms.CharField(label="Repite la contraseña", widget=forms.PasswordInput)
     acepto = forms.BooleanField(label=ACEPTO_LABEL)
@@ -209,3 +221,8 @@ class EmpleadorCuentaForm(forms.Form):
             except forms.ValidationError as e:
                 self.add_error("password1", e)
         return d
+
+
+class RecuperarForm(forms.Form):
+    dato = forms.CharField(label="Tu RUC, DNI o correo", max_length=150,
+                           widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}))

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Todas las ofertas · TRABAJA +{% endblock %}
+{% block contenido %}
+<h1>Todas las ofertas</h1>
+{% include "gestion/_submenu.html" %}
+<form method="get" class="acciones" style="margin-bottom:12px">
+  <input type="search" name="q" value="{{ q }}" placeholder="Buscar por puesto o empleador" style="max-width:320px">
+  <select name="estado" style="width:auto">
+    <option value="">Todos los estados</option>
+    {% for v, n in estados %}<option value="{{ v }}" {% if estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+  </select>
+  <button class="boton chico" type="submit">Buscar</button>
+</form>
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table>
+  <thead><tr><th>Puesto</th><th>Empleador</th><th>Lugar</th><th>Estado</th><th>Origen</th><th>Vence</th><th></th></tr></thead>
+  <tbody>
+  {% for o in pagina %}
+    <tr>
+      <td><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a>{% if o.es_ejemplo %} <small style="color:var(--suave)">(simulada)</small>{% endif %}</td>
+      <td>{{ o.empleador }}</td>
+      <td>{{ o.lugar_corto }}</td>
+      <td><span class="estado estado-{{ o.estado }}">{{ o.get_estado_display }}</span></td>
+      <td style="font-size:.85rem">{{ o.get_fuente_display }}</td>
+      <td>{{ o.fecha_vencimiento|date:"d/m/Y" }}</td>
+      <td><a class="boton secundario chico" href="{% url 'gestion:editar_oferta' o.pk %}">Editar</a></td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="vacio">No hay ofertas con esa búsqueda.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pagina.has_other_pages %}
+<nav class="paginacion">
+  {% if pagina.has_previous %}<a class="boton secundario chico" href="?q={{ q|urlencode }}&estado={{ estado }}&pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boton secundario chico" href="?q={{ q|urlencode }}&estado={{ estado }}&pagina={{ pagina.next_page_number }}">Siguiente →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

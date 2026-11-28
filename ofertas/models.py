@@ -187,6 +187,9 @@ class Postulacion(models.Model):
         ENTREVISTA = "entrevista", "Citado a entrevista"
         SELECCIONADA = "seleccionada", "Seleccionado"
         NO_SELECCIONADA = "no_seleccionada", "No seleccionado"
+        RETIRADA = "retirada", "Retirada por el postulante"
+
+    FINALES = ("seleccionada", "no_seleccionada", "retirada")
 
     oferta = models.ForeignKey(Oferta, on_delete=models.CASCADE, related_name="postulaciones")
     joven = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="postulaciones")
@@ -201,6 +204,10 @@ class Postulacion(models.Model):
 
     def __str__(self):
         return f"{self.joven} → {self.oferta.titulo}"
+
+    @property
+    def se_puede_retirar(self):
+        return self.estado not in self.FINALES
 
     def cambiar_estado(self, nuevo, usuario, nota=""):
         self.estado = nuevo

@@ -49,6 +49,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "gestion.contexto.avisos",
             ],
         },
     },
@@ -107,3 +108,14 @@ IDENTIDAD_PROVEEDOR = os.environ.get("IDENTIDAD_PROVEEDOR", "decolecta" if os.en
 DECOLECTA_TOKEN = os.environ.get("DECOLECTA_TOKEN", "")
 IDENTIDAD_TIMEOUT = 8  # segundos
 IDENTIDAD_MAX_CONSULTAS_POR_HORA = int(os.environ.get("IDENTIDAD_MAX_CONSULTAS_POR_HORA", "10"))
+
+# Correo: API HTTP de Brevo (Render gratis bloquea SMTP). Sin clave, no se envía nada.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+CORREO_REMITENTE = os.environ.get("CORREO_REMITENTE", "")
+EMAIL_BACKEND = "gestion.correo.BrevoBackend"
+DEFAULT_FROM_EMAIL = CORREO_REMITENTE or "no-responder@trabajamas.local"
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 2  # el enlace para cambiar la contraseña vale 2 horas
+
+# Número de WhatsApp que se muestra en las ofertas simuladas (de ejemplo). Vacío = no se muestra el botón.
+WHATSAPP_DEMO = os.environ.get("WHATSAPP_DEMO", "")
+SITIO_URL = os.environ.get("SITIO_URL", "https://trabajamas.onrender.com")

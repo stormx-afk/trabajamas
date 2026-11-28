@@ -11,7 +11,7 @@
         <div class="empleador">{{ oferta.empleador }}{% if oferta.verificada %} <span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}</div>
       </div>
     </div>
-    {% if oferta.es_ejemplo %}<p class="nota-ejemplo">Oferta de ejemplo (ficticia), creada para la demostración.</p>{% endif %}
+    {% if oferta.es_ejemplo %}<p class="nota-ejemplo">Oferta simulada para la demostración del proyecto: la empresa y los datos son ficticios.</p>{% endif %}
     {% if not oferta.vigente %}<div class="aviso">Estado: <span class="estado estado-{{ oferta.estado }}">{{ oferta.get_estado_display }}</span>{% if oferta.motivo_rechazo %} — {{ oferta.motivo_rechazo }}{% endif %}</div>{% endif %}
     <dl class="hechos">
       <div><dt>Sueldo</dt><dd>{{ oferta.sueldo|default:"A tratar" }}</dd></div>
@@ -51,6 +51,9 @@
   </article>
 
   <aside>
+    {% if user.is_authenticated and user.es_moderador %}
+      <div class="tarjeta"><a class="boton secundario ancho" href="{% url 'gestion:editar_oferta' oferta.pk %}">Editar oferta (moderador)</a></div>
+    {% endif %}
     <div class="tarjeta">
       {% if es_duenio %}
         <a class="boton ancho" href="{% url 'ofertas:postulantes' oferta.pk %}">Ver postulantes</a>
@@ -67,9 +70,15 @@
         <a class="boton ancho" href="{% url 'cuentas:ingreso_dni' %}?next={{ request.path }}">Ingresa con tu DNI para postular</a>
         <p style="font-size:.88rem;text-align:center">No necesitas crear cuenta.</p>
       {% endif %}
-      {% if oferta.contacto_whatsapp and not es_duenio %}
-        <a class="boton whatsapp ancho" style="margin-top:10px" target="_blank" rel="noopener"
-           href="https://wa.me/51{{ oferta.contacto_whatsapp }}?text=Hola,%20vi%20su%20oferta%20de%20{{ oferta.titulo|urlencode }}%20en%20Trabaja%2B">Escribir por WhatsApp</a>
+      {% if not es_duenio %}
+        {% if oferta.es_ejemplo %}{% with numero=WHATSAPP_DEMO %}{% if numero %}
+          <a class="boton whatsapp ancho" style="margin-top:10px" target="_blank" rel="noopener"
+             href="https://wa.me/51{{ numero }}?text=Hola,%20vi%20la%20oferta%20de%20{{ oferta.titulo|urlencode }}%20en%20TRABAJA%20%2B">Escribir por WhatsApp</a>
+        {% endif %}{% endwith %}
+        {% elif oferta.contacto_whatsapp %}
+          <a class="boton whatsapp ancho" style="margin-top:10px" target="_blank" rel="noopener"
+             href="https://wa.me/51{{ oferta.contacto_whatsapp }}?text=Hola,%20vi%20su%20oferta%20de%20{{ oferta.titulo|urlencode }}%20en%20TRABAJA%20%2B">Escribir por WhatsApp</a>
+        {% endif %}
       {% endif %}
     </div>
     {% if not es_duenio %}

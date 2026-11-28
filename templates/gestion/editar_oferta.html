@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Editar oferta · TRABAJA +{% endblock %}
+{% block contenido %}
+<h1>Editar oferta (moderador)</h1>
+{% include "gestion/_submenu.html" %}
+<div class="formulario-angosto" style="max-width:680px">
+  <div class="aviso">Estado actual: <span class="estado estado-{{ oferta.estado }}">{{ oferta.get_estado_display }}</span>.
+    Los cambios del moderador no alteran el estado{% if oferta.empresa %} y se le avisa al empleador{% endif %}. Quedan registrados en la auditoría.</div>
+  <form method="post" class="tarjeta" novalidate>{% csrf_token %}
+    {% include "_form.html" %}
+    <div class="acciones">
+      <button class="boton" type="submit">Guardar cambios</button>
+      <a class="boton secundario" href="{{ oferta.get_absolute_url }}">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

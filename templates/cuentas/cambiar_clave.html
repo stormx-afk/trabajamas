@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar contraseña · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso"><div class="tarjeta borde-azul">
+  <h1>Cambiar contraseña</h1>
+  <form method="post" novalidate>{% csrf_token %}
+    {% include "_form.html" %}
+    <button class="boton ancho" style="background:var(--azul)" type="submit">Guardar</button>
+  </form>
+</div></div>
+{% endblock %}

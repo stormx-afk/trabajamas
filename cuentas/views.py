@@ -10,6 +10,7 @@ from django.utils import timezone
 from gestion.models import registrar
 from ofertas.models import Postulacion
 from . import identidad
+from .forms import RecuperarForm
 from .forms import (ConfirmarDNIForm, EmpleadorCuentaForm, EmpleadorDocumentoForm, EmpresaForm, IngresarEmpleadorForm,
                     IngresarForm, IngresoDNIForm, PerfilJovenForm, RegistroForm)
 from .models import Empresa, PerfilJoven, Usuario
@@ -234,13 +235,61 @@ def cv(request, usuario_id=None):
 @solo("empleador")
 def datos_empresa(request):
     empresa = Empresa.objects.filter(usuario=request.user).first()
-    form = EmpresaForm(request.POST or None, instance=empresa)
+    form = EmpresaForm(request.POST or None, instance=empresa, usuario=request.user)
     if request.method == "POST" and form.is_valid():
         nueva = empresa is None
         empresa = form.save(commit=False)
         empresa.usuario = request.user
         empresa.save()
+        nuevo_correo = form.cleaned_data.get("email") or None
+        if nuevo_correo != request.user.email:
+            request.user.email = nuevo_correo
+            request.user.save(update_fields=["email"])
         registrar(request.user, "Registró su empresa" if nueva else "Editó su empresa", empresa)
         messages.success(request, "Datos guardados. Un moderador verificará tu negocio." if nueva else "Datos actualizados.")
         return redirect("ofertas:panel_empleador")
     return render(request, "cuentas/empresa.html", {"form": form, "empresa": empresa})
+
+
+def _ocultar_correo(correo):
+    nombre, _, dominio = correo.partition("@")
+    return f"{nombre[:1]}{'*' * max(len(nombre) - 1, 3)}@{dominio}"
+
+
+def recuperar_contrasena(request):
+    """El empleador escribe su RUC, DNI o correo y recibe un enlace para crear una nueva contraseña."""
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.mail import send_mail
+    from django.db.models import Q
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+    from gestion.correo import correo_activo
+
+    form = RecuperarForm(request.POST or None)
+    resultado = None
+    if request.method == "POST" and form.is_valid():
+        dato = form.cleaned_data["dato"].strip().lower()
+        usuario = Usuario.objects.filter(Q(documento=dato) | Q(email__iexact=dato),
+                                         rol__in=["empleador", "moderador"], is_active=True).first()
+        if identidad.limite_superado(request):
+            resultado = "limite"
+        elif not usuario:
+            resultado = "no_existe"
+        elif not usuario.email:
+            resultado = "sin_correo"
+        elif not correo_activo():
+            resultado = "correo_inactivo"
+        else:
+            uid = urlsafe_base64_encode(force_bytes(usuario.pk))
+            token = default_token_generator.make_token(usuario)
+            enlace = request.build_absolute_uri(reverse("cuentas:restablecer", args=[uid, token]))
+            send_mail("Recupera tu contraseña de TRABAJA +",
+                      f"Hola {usuario.first_name}:\n\nPara crear una nueva contraseña entra a este enlace "
+                      f"(vale 2 horas y se usa una sola vez):\n{enlace}\n\n"
+                      "Si no lo pediste, ignora este correo; tu contraseña no cambia.\n\n— TRABAJA +",
+                      None, [usuario.email], fail_silently=True)
+            registrar(usuario, "Pidió recuperar contraseña", usuario)
+            resultado = "enviado"
+            request.session["correo_oculto"] = _ocultar_correo(usuario.email)
+    return render(request, "cuentas/recuperar.html", {
+        "form": form, "resultado": resultado, "correo_oculto": request.session.get("correo_oculto", "")})

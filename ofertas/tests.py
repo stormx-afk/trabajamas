@@ -366,7 +366,7 @@ class PortadaYAccesosTest(TestCase):
         self.assertContains(r, "demasiadas consultas")
 
     def cuenta(self, **kw):
-        d = {"rubro": "gastronomia", "contacto_nombre": "Pedro Mamani", "whatsapp": "999888777",
+        d = {"rubro": "gastronomia", "contacto_nombre": "Pedro Mamani", "whatsapp": "999888777", "email": "pedro@hotel.pe",
              "password1": CLAVE, "password2": CLAVE, "acepto": "on"}
         d.update(kw)
         return d
@@ -422,6 +422,7 @@ class PortadaYAccesosTest(TestCase):
             for url in ["/", reverse("cuentas:ingreso_dni"), reverse("cuentas:registro_empleador"), reverse("ofertas:lista")]:
                 self.assertNotContains(self.client.get(url), "token-secreto-123")
 
+    @mock.patch.dict("os.environ", {"CLAVE_DEMO": "ClaveDePrueba-2026"})
     def test_datos_de_ejemplo_permiten_ingresar_con_dni_y_ruc(self):
         from django.core.management import call_command
         call_command("cargar_ejemplos", stdout=open("/dev/null", "w"))
@@ -429,7 +430,7 @@ class PortadaYAccesosTest(TestCase):
         self.assertRedirects(r, reverse("ofertas:lista"))
         self.client.logout()
         r = self.client.post(reverse("cuentas:ingresar_empleador"),
-                             {"username": "20600000011", "password": "TrabajaMas2026"})
+                             {"username": "20600000011", "password": "ClaveDePrueba-2026"})
         self.assertRedirects(r, reverse("ofertas:panel_empleador"))
 
 
@@ -570,3 +571,130 @@ class DisenoYPaginasTest(TestCase):
         r = self.client.get("/")
         for texto in ["ofertas vigentes", "¿Cómo funciona?", "Explora por rubro", "Oferta reciente"]:
             self.assertContains(r, texto)
+
+
+
+class MejorasV5Test(TestCase):
+    """Recuperar contraseña, avisos, retirar postulación, edición del moderador y encuesta."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.empresa = crear_empresa()
+        self.oferta = crear_oferta(self.empresa)
+        self.joven = crear_joven()
+
+    # --- Recuperar contraseña ---
+    @override_settings(BREVO_API_KEY="k", CORREO_REMITENTE="no-responder@trabajamas.pe",
+                       EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_recuperar_contrasena_por_correo(self):
+        from django.core import mail
+        self.empresa.usuario.documento = "20512345678"
+        self.empresa.usuario.save()
+        r = self.client.post(reverse("cuentas:recuperar"), {"dato": "20512345678"})
+        self.assertContains(r, "n******@test.pe")
+        self.assertEqual(len(mail.outbox), 1)
+        enlace = [l for l in mail.outbox[0].body.split() if "/restablecer/" in l][0]
+        ruta = enlace.split("testserver")[1]
+        r = self.client.get(ruta, follow=True)
+        r = self.client.post(r.redirect_chain[-1][0], {"new_password1": "OtraClave#2026", "new_password2": "OtraClave#2026"})
+        self.assertRedirects(r, reverse("cuentas:restablecida"))
+        self.assertTrue(self.client.login(username="20512345678", password="OtraClave#2026"))
+
+    def test_sin_correo_activo_indica_pedir_clave_temporal(self):
+        r = self.client.post(reverse("cuentas:recuperar"), {"dato": "negocio@test.pe"})
+        self.assertContains(r, "contraseña temporal")
+
+    def test_moderador_genera_clave_temporal(self):
+        self.client.force_login(crear_moderador())
+        r = self.client.post(reverse("gestion:clave_temporal", args=[self.empresa.usuario_id]), follow=True)
+        clave = [m.message for m in r.context["messages"]][0].split(": ")[1].split(" ")[0]
+        self.assertTrue(Usuario.objects.get(pk=self.empresa.usuario_id).check_password(clave))
+
+    # --- Avisos ---
+    def test_avisos_por_postulacion_y_cambio_de_estado(self):
+        from gestion.models import Notificacion
+        self.client.force_login(self.joven)
+        self.client.post(reverse("ofertas:postular", args=[self.oferta.pk]))
+        self.assertTrue(Notificacion.objects.filter(usuario=self.empresa.usuario, texto__contains="Nuevo postulante").exists())
+        p = Postulacion.objects.get(joven=self.joven)
+        self.client.force_login(self.empresa.usuario)
+        self.client.post(reverse("ofertas:cambiar_estado", args=[p.pk]), {"estado": "entrevista"})
+        aviso = Notificacion.objects.filter(usuario=self.joven, texto__contains="entrevista").first()
+        self.assertIsNotNone(aviso)
+        self.client.force_login(self.joven)
+        self.assertContains(self.client.get("/"), "contador-avisos")
+        self.assertContains(self.client.get(reverse("avisos")), "te citó a entrevista")
+        aviso.refresh_from_db()
+        self.assertTrue(aviso.leida)
+
+    def test_aviso_al_empleador_cuando_aprueban_su_oferta(self):
+        from gestion.models import Notificacion
+        o = crear_oferta(self.empresa, titulo="Nueva", estado="revision")
+        self.client.force_login(crear_moderador())
+        self.client.post(reverse("gestion:revisar_oferta", args=[o.pk]), {"accion": "aprobar"})
+        self.assertTrue(Notificacion.objects.filter(usuario=self.empresa.usuario, texto__contains="fue aprobada").exists())
+
+    # --- Retirar postulación ---
+    def test_retirar_y_volver_a_postular(self):
+        self.client.force_login(self.joven)
+        self.client.post(reverse("ofertas:postular", args=[self.oferta.pk]))
+        p = Postulacion.objects.get(joven=self.joven)
+        self.client.post(reverse("ofertas:retirar", args=[p.pk]))
+        p.refresh_from_db()
+        self.assertEqual(p.estado, "retirada")
+        self.client.post(reverse("ofertas:postular", args=[self.oferta.pk]))
+        p.refresh_from_db()
+        self.assertEqual(p.estado, "enviada")
+        self.assertEqual(Postulacion.objects.filter(joven=self.joven).count(), 1)
+
+    def test_no_se_retira_si_ya_termino_ni_la_de_otro(self):
+        p = Postulacion.objects.create(oferta=self.oferta, joven=self.joven, estado="seleccionada")
+        self.client.force_login(self.joven)
+        self.client.post(reverse("ofertas:retirar", args=[p.pk]))
+        p.refresh_from_db()
+        self.assertEqual(p.estado, "seleccionada")
+        otro = crear_joven(whatsapp="911111111")
+        self.client.force_login(otro)
+        self.assertEqual(self.client.post(reverse("ofertas:retirar", args=[p.pk])).status_code, 404)
+
+    # --- Moderador edita ofertas ---
+    def test_moderador_edita_oferta_sin_cambiar_estado(self):
+        self.client.force_login(crear_moderador())
+        self.assertContains(self.client.get(reverse("gestion:ofertas")), "Vendedor")
+        datos = {"titulo": "Vendedor de mostrador", "rubro": "comercio", "departamento": "21", "provincia": "2101",
+                 "distrito": "210101", "tipo_contrato": "empleo", "tipos_empleo": ["tiempo_completo"],
+                 "jornada": "diurna", "vacantes": 2, "descripcion": "Atención", "referencia": "",
+                 "fecha_vencimiento": (timezone.localdate() + timedelta(days=10)).isoformat()}
+        r = self.client.post(reverse("gestion:editar_oferta", args=[self.oferta.pk]), datos)
+        self.assertRedirects(r, self.oferta.get_absolute_url())
+        self.oferta.refresh_from_db()
+        self.assertEqual((self.oferta.titulo, self.oferta.vacantes, self.oferta.estado),
+                         ("Vendedor de mostrador", 2, "publicada"))
+
+    def test_solo_moderador_edita(self):
+        self.client.force_login(self.empresa.usuario)
+        r = self.client.get(reverse("gestion:editar_oferta", args=[self.oferta.pk]))
+        self.assertRedirects(r, reverse("inicio"))
+
+    # --- Encuesta ---
+    def test_encuesta_y_indicador_11(self):
+        self.client.force_login(self.joven)
+        r = self.client.post(reverse("encuesta"), {"satisfaccion": 5, "facilidad": 4, "recomendaria": "si",
+                                                   "comentario": "Muy útil"})
+        self.assertEqual(r.status_code, 302)
+        self.assertContains(self.client.get(reverse("encuesta")), "Ya respondiste")
+        self.client.force_login(crear_moderador())
+        r = self.client.get(reverse("gestion:reportes"))
+        self.assertContains(r, "Indicador 11")
+        self.assertContains(r, "100 %")
+        self.assertContains(r, "Muy útil")
+
+    def test_ofertas_simuladas_sin_whatsapp_inventado(self):
+        from django.core.management import call_command
+        call_command("cargar_ejemplos", stdout=open("/dev/null", "w"))
+        self.assertFalse(Oferta.objects.filter(es_ejemplo=True).exclude(contacto_whatsapp="").exists())
+        o = Oferta.objects.filter(es_ejemplo=True, estado="publicada").first()
+        self.assertNotContains(self.client.get(o.get_absolute_url()), "wa.me")
+        with self.settings(WHATSAPP_DEMO="987654321"):
+            self.assertContains(self.client.get(o.get_absolute_url()), "wa.me/51987654321")

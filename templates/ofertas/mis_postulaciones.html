@@ -2,6 +2,7 @@
 {% block titulo %}Mis postulaciones · Trabaja+{% endblock %}
 {% block contenido %}
 <h1>Mis postulaciones</h1>
+{% if mostrar_encuesta %}{% include "gestion/_invitacion_encuesta.html" %}{% endif %}
 {% for p in postulaciones %}
   <div class="tarjeta">
     <div class="acciones" style="justify-content:space-between">
@@ -11,6 +12,14 @@
       </div>
       <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
     </div>
+    {% if p.se_puede_retirar %}
+    <form method="post" action="{% url 'ofertas:retirar' p.pk %}" style="margin-top:8px"
+          data-confirmar="¿Retirar tu postulación a «{{ p.oferta.titulo }}»? Podrás volver a postular mientras la oferta esté vigente.">{% csrf_token %}
+      <button class="boton peligro chico" type="submit">Retirar postulación</button>
+    </form>
+    {% elif p.estado == "retirada" and p.oferta.vigente %}
+      <a class="boton secundario chico" style="margin-top:8px" href="{{ p.oferta.get_absolute_url }}">Volver a postular</a>
+    {% endif %}
     <details style="margin-top:8px">
       <summary>Historial (último cambio: {{ p.actualizada|date:"d/m/Y H:i" }})</summary>
       <ul class="linea-tiempo">

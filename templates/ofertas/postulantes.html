@@ -21,12 +21,13 @@
         <a class="boton whatsapp chico" target="_blank" rel="noopener" href="https://wa.me/51{{ p.joven.whatsapp }}">WhatsApp</a>
       {% endif %}
       {% if pf.mostrar_correo and p.joven.email %}<a class="boton secundario chico" href="mailto:{{ p.joven.email }}">Correo</a>{% endif %}
+      {% if p.estado == "retirada" %}<span class="fuente-dato">El postulante retiró su postulación.</span>{% else %}
       <form method="post" action="{% url 'ofertas:cambiar_estado' p.pk %}" class="acciones">{% csrf_token %}
         <select name="estado" aria-label="Nuevo estado" style="width:auto;padding:6px">
           {% for v, n in estados %}<option value="{{ v }}" {% if p.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
         </select>
-        <button class="boton chico" type="submit">Actualizar</button>
-      </form>
+        <button class="boton chico" type="submit">Actualizar y avisar</button>
+      </form>{% endif %}
     </div>
   </div>
   {% endwith %}

@@ -12,6 +12,23 @@
   {% endfor %}
 </div>
 
+<h2>Encuesta de satisfacción</h2>
+<div class="rejilla" style="margin-bottom:20px">
+  <div class="tarjeta">
+    {% if satisfaccion.total %}
+      <p style="margin-top:0"><b style="font-size:1.6rem;color:var(--azul)">{{ satisfaccion.promedio }}/5</b> satisfacción promedio · {{ satisfaccion.total }} respuesta{{ satisfaccion.total|pluralize }}</p>
+      <ul style="margin:0;padding-left:18px">
+        <li>{{ satisfaccion.porcentaje }} % está satisfecho (4 o 5)</li>
+        <li>Facilidad de uso: {{ satisfaccion.facilidad }}/5</li>
+        <li>{{ satisfaccion.recomiendan }} % la recomendaría</li>
+      </ul>
+    {% else %}<p style="margin:0">Todavía no hay respuestas. La encuesta está en el menú de cada usuario y en el pie de página.</p>{% endif %}
+  </div>
+  <div class="tarjeta"><h3>Últimos comentarios</h3>
+    {% for c in comentarios %}<p style="margin:6px 0;font-size:.92rem">«{{ c.comentario }}» <small style="color:var(--suave)">— {{ c.rol|default:"usuario" }}, {{ c.satisfaccion }}/5</small></p>{% empty %}<p style="margin:0;color:var(--suave)">Sin comentarios.</p>{% endfor %}
+  </div>
+</div>
+
 <h2>Actividad por semana (últimas 8)</h2>
 <div class="leyenda"><span><i style="background:var(--azul)"></i>Jóvenes nuevos</span><span><i style="background:var(--acento)"></i>Ofertas publicadas</span><span><i style="background:var(--verde)"></i>Postulaciones</span></div>
 <div class="tabla-contenedor tarjeta" style="padding:0">
@@ -39,5 +56,5 @@
   <div class="tarjeta"><h3>Ofertas vigentes por rubro</h3>
     <table>{% for n, c in rubros %}<tr><td>{{ n }}</td><td style="text-align:right"><b>{{ c }}</b></td></tr>{% empty %}<tr><td>Sin datos</td></tr>{% endfor %}</table></div>
 </div>
-<p style="font-size:.85rem;color:var(--suave)">Los indicadores 7 (disponibilidad), 8 (tiempo de carga) y 11 (satisfacción) se miden fuera del sistema: monitoreo del servidor, pruebas de rendimiento y encuesta en línea.</p>
+<p style="font-size:.85rem;color:var(--suave)">Los indicadores 7 (disponibilidad) y 8 (tiempo de carga) se miden fuera del sistema: monitoreo del servidor y pruebas de rendimiento.</p>
 {% endblock %}

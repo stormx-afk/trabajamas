@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Contraseña actualizada · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso"><div class="tarjeta borde-azul">
+  <h1>Contraseña actualizada</h1>
+  <p>Ya puedes ingresar con tu RUC o DNI y tu nueva contraseña.</p>
+  <a class="boton" style="background:var(--azul)" href="{% url 'cuentas:ingresar_empleador' %}">Ingresar</a>
+</div></div>
+{% endblock %}

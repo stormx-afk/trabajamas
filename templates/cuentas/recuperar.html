@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Recuperar contraseña · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso">
+  <div class="tarjeta borde-azul">
+    <div class="cabecera-acceso">
+      <span class="icono azul">{% include "iconos/maletin.html" %}</span>
+      <div><h1>Recuperar contraseña</h1><p>Empleador · Te enviamos un enlace a tu correo</p></div>
+    </div>
+    {% if resultado == "enviado" %}
+      <div class="mensaje-ok">Listo. Enviamos un enlace a <b>{{ correo_oculto }}</b>. Vale 2 horas. Revisa también la carpeta de spam.</div>
+    {% elif resultado == "sin_correo" or resultado == "correo_inactivo" %}
+      <div class="aviso">
+        {% if resultado == "sin_correo" %}Tu cuenta no tiene un correo registrado.{% else %}El envío de correos no está activado en este momento.{% endif %}
+        Escribe a un moderador de TRABAJA +: verificará tus datos por teléfono y te dará una contraseña temporal.
+      </div>
+    {% elif resultado == "no_existe" %}
+      <div class="errores-generales">No encontramos una cuenta de empleador con ese dato. Revisa el número o el correo.</div>
+    {% elif resultado == "limite" %}
+      <div class="errores-generales">Hiciste demasiados intentos. Espera una hora.</div>
+    {% endif %}
+    {% if resultado != "enviado" %}
+    <form method="post" novalidate>{% csrf_token %}
+      {% include "_form.html" %}
+      <button class="boton ancho" style="background:var(--azul)" type="submit">Enviar enlace</button>
+    </form>
+    {% endif %}
+  </div>
+  <p style="text-align:center;font-size:.9rem"><a href="{% url 'cuentas:ingresar_empleador' %}">← Volver a ingresar</a></p>
+</div>
+{% endblock %}

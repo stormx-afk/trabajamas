@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Empleadores · TRABAJA +{% endblock %}
+{% block contenido %}
+<h1>Empleadores</h1>
+{% include "gestion/_submenu.html" %}
+<div class="tabla-contenedor tarjeta" style="padding:0">
+<table>
+  <thead><tr><th>Negocio</th><th>RUC / DNI</th><th>Contacto</th><th>Estado</th><th></th></tr></thead>
+  <tbody>
+  {% for e in empresas %}
+    <tr>
+      <td>{{ e.nombre }}<div style="font-size:.82rem;color:var(--suave)">{{ e.get_rubro_display }}{% if e.distrito %} · {{ e.distrito }}{% endif %}</div></td>
+      <td>{{ e.ruc|default:e.usuario.documento|default:"—" }}</td>
+      <td style="font-size:.88rem">{{ e.contacto_nombre }}<br>{{ e.usuario.whatsapp|default:"" }} {{ e.usuario.email|default:"(sin correo)" }}</td>
+      <td>{% if not e.usuario.is_active %}<span class="estado estado-rechazada">Bloqueado</span>{% elif e.verificada %}<span class="etiqueta verificada">✓ Verificado</span>{% else %}<span class="etiqueta externa">Pendiente</span>{% endif %}</td>
+      <td class="acciones">
+        {% if not e.verificada %}<form method="post" action="{% url 'gestion:verificar_empresa' e.pk %}">{% csrf_token %}<button class="boton verde chico">Verificar</button></form>{% endif %}
+        <form method="post" action="{% url 'gestion:clave_temporal' e.usuario_id %}"
+              data-confirmar="¿Generar una contraseña temporal para {{ e.nombre }}? Hazlo solo después de confirmar por teléfono que es el titular.">{% csrf_token %}
+          <input type="hidden" name="volver" value="{% url 'gestion:empleadores' %}">
+          <button class="boton secundario chico">Contraseña temporal</button></form>
+        {% if e.usuario.is_active %}<form method="post" action="{% url 'gestion:bloquear_usuario' e.usuario_id %}" data-confirmar="¿Bloquear esta cuenta? Sus ofertas se cerrarán.">{% csrf_token %}<button class="boton peligro chico">Bloquear</button></form>{% endif %}
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="vacio">No hay empleadores registrados.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

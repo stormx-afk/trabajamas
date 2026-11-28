@@ -18,6 +18,7 @@
     <div class="acciones">
       <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}">{% csrf_token %}
         <input type="hidden" name="accion" value="aprobar"><button class="boton verde chico" type="submit">Aprobar y publicar</button></form>
+      <a class="boton secundario chico" href="{% url 'gestion:editar_oferta' o.pk %}">Corregir</a>
       <form method="post" action="{% url 'gestion:revisar_oferta' o.pk %}" class="acciones">{% csrf_token %}
         <input type="hidden" name="accion" value="rechazar">
         <input type="text" name="motivo" placeholder="Motivo del rechazo" style="width:220px;padding:6px">
