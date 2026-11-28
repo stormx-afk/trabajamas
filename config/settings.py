@@ -124,3 +124,9 @@ SITIO_URL = os.environ.get("SITIO_URL", "https://trabajamas.onrender.com")
 # Moderación de ofertas con IA (Claude, de Anthropic). Sin clave: las ofertas quedan pendientes de revisión humana.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 IA_MODELO = os.environ.get("IA_MODELO", "claude-haiku-5-5")
+
+# Modo demostración (presentación en clase). Activado por defecto; para uso real poner MODO_DEMO=0 en Render.
+#  - Carga 25 ofertas de demostración (Juliaca, Arequipa, Cusco), marcadas como tales.
+#  - Si la IA de Anthropic no está conectada, las ofertas se revisan con reglas automáticas de demostración
+#    (claramente identificadas) en lugar de quedar pendientes.
+MODO_DEMO = os.environ.get("MODO_DEMO", "1") == "1"

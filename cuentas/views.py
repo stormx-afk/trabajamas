@@ -184,25 +184,18 @@ def _destino_seguro(request, siguiente):
 
 
 def ingreso_dni(request):
-    """Ingreso con DNI – Postulante. Sin usuario, contraseña ni registro.
-    1) Escribe su DNI  2) se muestran sus nombres y apellidos (RENIEC)  3) pulsa «Ingresar»."""
+    """Ingreso con DNI – Postulante: solo escribe su DNI y pulsa «Ingresar». Sin usuario, contraseña ni registro.
+    - DNI ya registrado: entra directamente.
+    - DNI nuevo: se valida con RENIEC (nombres oficiales) y se crea su acceso en el mismo paso.
+    Al ingresar se le saluda con su nombre, para que confirme que es su cuenta."""
     if request.user.is_authenticated and request.user.es_joven:
         return redirect("inicio")
     siguiente = request.POST.get("next") or request.GET.get("next", "")
-    accion = request.POST.get("accion", "consultar")
-    datos, error, reintentar = None, None, False
-    form = IngresoDNIForm(request.POST if request.method == "POST" and accion == "consultar" else None,
-                          initial={"dni": request.GET.get("dni", "")})
-
-    if request.method == "POST" and accion == "ingresar":
-        datos = request.session.get("dni_validado")
-        # El DNI sale de la sesión (lo que se consultó), no del formulario: no se puede cambiar a mano.
-        if not datos or datos["dni"] != request.POST.get("dni"):
-            messages.info(request, "Vuelve a escribir tu DNI.")
-            return redirect("cuentas:ingreso_dni")
-        if datos["nuevo"] and not request.POST.get("acepto"):
-            error = "Para ingresar acepta los Términos y la Política de privacidad."
-        else:
+    error, reintentar = None, False
+    form = IngresoDNIForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        datos, error, reintentar = _identificar_postulante(request, form.cleaned_data["dni"])
+        if datos:
             usuario = Usuario.objects.filter(documento=datos["dni"], rol="joven").first()
             if usuario is None:
                 ahora = timezone.now()
@@ -213,27 +206,16 @@ def ingreso_dni(request):
                 usuario.save()
                 PerfilJoven.objects.create(usuario=usuario, nombres=datos["nombres"][:80],
                                            apellidos=datos["apellidos"][:80])
-                registrar(usuario, "Ingresó por primera vez con DNI", usuario, "Identidad validada con RENIEC")
-            elif not usuario.is_active:
-                request.session.pop("dni_validado", None)
-                messages.error(request, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.")
-                return redirect("cuentas:ingreso_dni")
+                registrar(usuario, "Ingresó por primera vez con DNI", usuario,
+                          "Identidad validada con RENIEC; aceptó los términos al ingresar")
             else:
                 registrar(usuario, "Ingresó con DNI", usuario)
-            request.session.pop("dni_validado", None)
             login(request, usuario, backend=BACKEND)
-            messages.success(request, f"¡Hola, {usuario.first_name.title()}!")
+            nombre = f"{usuario.first_name} {usuario.last_name}".strip().title()
+            messages.success(request, f"¡Hola, {nombre}! (DNI {datos['dni'][:4]}****). Si no eres tú, pulsa «Salir».")
             return redirect(_destino_seguro(request, siguiente))
-    elif request.method == "POST":
-        request.session.pop("dni_validado", None)
-        if form.is_valid():
-            datos, error, reintentar = _identificar_postulante(request, form.cleaned_data["dni"])
-            if datos:
-                request.session["dni_validado"] = datos
-    contexto = {"form": form, "datos": datos, "error": error, "reintentar": reintentar, "siguiente": siguiente}
-    if _es_consulta_js(request):
-        return render(request, "cuentas/_dni_identificado.html", contexto)
-    return render(request, "cuentas/ingreso_dni.html", contexto)
+    return render(request, "cuentas/ingreso_dni.html",
+                  {"form": form, "error": error, "reintentar": reintentar, "siguiente": siguiente})
 
 
 def confirmar_dni(request):

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Mi panel · TRABAJA +{% endblock %}
+{% block contenido %}
+<section class="bienvenida postulante">
+  <div>
+    <p class="saludo">Hola, <b>{{ user.first_name|title }}</b> 👋</p>
+    <h1>¿Qué trabajo buscas hoy?</h1>
+    <form class="buscador-panel" method="get" action="{% url 'ofertas:lista' %}" role="search">
+      <label class="campo-icono">{% include "iconos/lupa.html" %}
+        <span class="visualmente-oculto">Puesto o palabra clave</span>
+        <input type="search" name="q" placeholder="Puesto o palabra clave: mesero, contador…"></label>
+      <select name="ciudad" aria-label="Ciudad">
+        <option value="">Todas las ciudades</option>
+        {% for cod, nombre, n in ciudades %}<option value="{{ cod }}">{{ nombre }}</option>{% endfor %}
+      </select>
+      <button class="boton" type="submit">Buscar</button>
+    </form>
+  </div>
+  <ul class="mini-resumen">
+    <li><a href="{% url 'ofertas:mis_postulaciones' %}"><b>{{ resumen.activas }}</b><span>postulaciones en curso</span></a></li>
+    <li><a href="{% url 'ofertas:mis_postulaciones' %}"><b>{{ resumen.entrevistas }}</b><span>entrevistas</span></a></li>
+    <li><a href="{% url 'ofertas:mis_postulaciones' %}"><b>{{ resumen.aceptadas }}</b><span>aceptadas</span></a></li>
+  </ul>
+</section>
+
+{% if proxima_entrevista %}
+<a class="aviso-entrevista" href="{% url 'ofertas:mis_postulaciones' %}">
+  {% include "iconos/calendario.html" %}
+  <span><b>Tienes una entrevista:</b> {{ proxima_entrevista.oferta.titulo }} · {{ proxima_entrevista.entrevista_fecha|date:"l d/m" }}
+    a las {{ proxima_entrevista.entrevista_hora|time:"H:i" }}</span>
+</a>
+{% endif %}
+
+<h2 class="titulo-bloque">Empleos por ciudad</h2>
+<div class="ciudades">
+  {% for cod, nombre, n in ciudades %}
+    <a class="ciudad" href="{% url 'ofertas:lista' %}?ciudad={{ cod }}">
+      {% include "iconos/ubicacion.html" %}<b>{{ nombre }}</b><span>{{ n }} empleo{{ n|pluralize }}</span></a>
+  {% endfor %}
+  <a class="ciudad otra" href="{% url 'ofertas:lista' %}">{% include "iconos/lupa.html" %}<b>Todo el Perú</b><span>{{ total }} empleos</span></a>
+</div>
+
+{% if recomendadas %}
+<div class="titulo-bloque-fila"><h2 class="titulo-bloque">Recomendadas para ti</h2><span class="fuente-dato">{{ motivo_recomendadas }}</span></div>
+<div class="rejilla">{% for o in recomendadas %}{% include "_tarjeta_oferta.html" %}{% endfor %}</div>
+{% endif %}
+
+<div class="titulo-bloque-fila"><h2 class="titulo-bloque">Últimas ofertas</h2><a href="{% url 'ofertas:lista' %}?orden=recientes">Ver todas →</a></div>
+<div class="rejilla">
+  {% for o in ultimas %}{% include "_tarjeta_oferta.html" %}{% empty %}<p class="vacio">Todavía no hay ofertas publicadas.</p>{% endfor %}
+</div>
+
+{% if categorias %}
+<h2 class="titulo-bloque">Categorías laborales</h2>
+<div class="categorias">
+  {% for clave, nombre, n, icono in categorias %}
+    <a href="{% url 'ofertas:lista' %}?rubro={{ clave }}"><span aria-hidden="true">{{ icono }}</span>{{ nombre }}<b>{{ n }}</b></a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="tarjeta invitacion-opinion">
+  {% include "iconos/comentario.html" %}
+  <div><b>Opiniones y experiencias</b><br><span class="fuente-dato">Lee cómo fueron los procesos de selección de otros postulantes o cuenta el tuyo.</span></div>
+  <a class="boton secundario" href="{% url 'ofertas:opiniones' %}">Ver opiniones</a>
+</div>
+{% endblock %}

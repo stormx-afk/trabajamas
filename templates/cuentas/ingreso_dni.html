@@ -11,14 +11,15 @@
       <span class="icono rojo">{% include "iconos/dni.html" %}</span>
       <div><h1>Ingreso con DNI</h1><p>Postulante · No necesitas crear cuenta ni contraseña</p></div>
     </div>
-    <form method="post" action="{% url 'cuentas:ingreso_dni' %}" novalidate class="form-identificar" data-destino="#resultado-dni">{% csrf_token %}
+    {% include "cuentas/_dni_identificado.html" %}
+    <form method="post" action="{% url 'cuentas:ingreso_dni' %}" novalidate>{% csrf_token %}
       <input type="hidden" name="next" value="{{ siguiente }}">
       <div class="campo"><label for="{{ form.dni.id_for_label }}">{{ form.dni.label }}</label>{{ form.dni }}</div>
-      <button class="boton secundario ancho boton-consultar" type="submit"{% if datos %} hidden{% endif %}>Ver mis datos</button>
+      <button class="boton ancho" type="submit">Ingresar</button>
     </form>
-    <div id="resultado-dni" aria-live="polite">{% include "cuentas/_dni_identificado.html" %}</div>
     <p class="ayuda" style="font-size:.85rem;color:var(--suave);margin-top:12px">
-      Al escribir tu DNI te mostramos tus nombres registrados en RENIEC. No necesitas usuario, contraseña ni registro.
+      Solo tu DNI: sin usuario, contraseña ni registro. Validamos tu DNI con RENIEC.
+      Al ingresar aceptas los <a href="{% url 'terminos' %}">Términos y la Política de privacidad</a>.
     </p>
   </div>
   <p style="text-align:center;font-size:.9rem">¿Eres empleador? <a href="{% url 'cuentas:ingresar_empleador' %}">Ingresa con tu cuenta</a>

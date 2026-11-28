@@ -149,8 +149,7 @@ class IngresoDNIForm(forms.Form):
 
     dni = forms.CharField(label="Número de DNI", max_length=8, validators=[validar_dni],
                           widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "8 dígitos",
-                                                        "autocomplete": "off", "autofocus": True, "maxlength": 8,
-                                                        "data-identificar": "postulante"}))
+                                                        "autocomplete": "off", "autofocus": True, "maxlength": 8}))
 
 
 class ConfirmarDNIForm(forms.Form):

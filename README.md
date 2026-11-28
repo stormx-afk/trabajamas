@@ -146,8 +146,8 @@ DNI demo empiezan con 000000. Si los datos ya existen, solo se renuevan las fech
 se usan reglas automáticas (cobros, datos bancarios, contenido sexual o discriminatorio, estafas comunes) y la oferta
 queda marcada como «revisión de demostración». Si algo es sospechoso, va a un moderador.
 
-**Portada.** «Tu talento tiene nuevas oportunidades» con dos paneles: Postulante (DNI → nombre con DNI enmascarado →
-Ingresar) y Empleador (usuario o RUC/DNI + contraseña, crear cuenta). En el registro el empleador elige un nombre de usuario.
+**Portada.** «Tu talento tiene nuevas oportunidades» con dos paneles: Postulante (solo DNI + Ingresar: entra directo
+y se le saluda con su nombre y el DNI enmascarado) y Empleador (usuario o RUC/DNI + contraseña, crear cuenta). En el registro el empleador elige un nombre de usuario.
 
 **Panel del postulante.** Inicio con bienvenida, buscador, empleos por ciudad, recomendadas, últimas y categorías;
 filtros por ciudad, categoría, puesto, salario, tipo de empleo y nivel de estudios; detalle con todos los datos;
@@ -311,7 +311,7 @@ agregar `django_extensions` a INSTALLED_APPS y ejecutar `python manage.py graph_
 python manage.py test
 ```
 
-Son 118 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
+Son 115 pruebas, organizadas por historia de usuario (archivo `ofertas/tests.py`). Sirven como evidencia para la sección 5.8 y para el anexo del plan de pruebas.
 
 ## 7. Publicar en internet (Render, gratis)
 
