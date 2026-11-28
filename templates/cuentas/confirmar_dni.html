@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Confirma tus datos · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso">
+  <div class="tarjeta borde-rojo">
+    <div class="cabecera-acceso">
+      <span class="icono rojo">{% include "iconos/dni.html" %}</span>
+      <div><h1>Confirma tus datos</h1><p>Postulante · Datos obtenidos de RENIEC</p></div>
+    </div>
+    <dl class="datos-oficiales">
+      <div><dt>DNI</dt><dd>{{ datos.dni }}</dd></div>
+      <div><dt>Nombres</dt><dd>{{ datos.nombres }}</dd></div>
+      <div><dt>Apellidos</dt><dd>{{ datos.apellidos }}</dd></div>
+    </dl>
+    <form method="post" novalidate>{% csrf_token %}
+      {% include "_form.html" %}
+      <button class="boton ancho" type="submit">Sí, soy yo. Ingresar</button>
+    </form>
+    <form method="post" style="margin-top:8px">{% csrf_token %}
+      <input type="hidden" name="accion" value="otro">
+      <button class="boton secundario ancho" type="submit">No soy yo / usar otro DNI</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

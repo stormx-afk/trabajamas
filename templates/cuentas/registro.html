@@ -2,11 +2,12 @@
 {% block titulo %}Crear cuenta · Trabaja+{% endblock %}
 {% block contenido %}
 <div class="formulario-angosto tarjeta">
-  <h1>Crear cuenta</h1>
-  <p style="color:var(--suave)">Puedes registrarte con tu correo, tu número de WhatsApp o ambos.</p>
+  <h1>Crear cuenta de postulante con contraseña</h1>
+  <p style="color:var(--suave)">Opción alternativa: regístrate con tu correo o WhatsApp. Lo más rápido es
+    <a href="{% url 'cuentas:ingreso_dni' %}">ingresar con tu DNI</a>, sin contraseña.
+    ¿Eres empleador? <a href="{% url 'cuentas:registro_empleador' %}">Crea tu cuenta con RUC o DNI</a>.</p>
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}<div class="errores-generales" role="alert">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
-    <div class="campo"><label>{{ form.rol.label }}</label>{{ form.rol }}</div>
     <div class="dos-columnas">
       {% for f in form %}{% if f.name == "nombres" or f.name == "apellidos" or f.name == "email" or f.name == "whatsapp" %}
       <div class="campo"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<div class="error-campo">{{ e }}</div>{% endfor %}</div>

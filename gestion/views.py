@@ -93,6 +93,7 @@ def registrar_externa(request):
         o.estado = Oferta.Estado.PUBLICADA
         o.revisado_por, o.fecha_revision = request.user, timezone.now()
         o.save()
+        form.save_m2m()
         registrar(request.user, "Registró oferta externa", o, o.get_fuente_display())
         messages.success(request, "Oferta registrada y publicada.")
         return redirect("gestion:registrar_externa")

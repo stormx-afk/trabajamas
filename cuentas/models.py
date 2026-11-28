@@ -7,6 +7,7 @@ from ofertas.catalogos import ZONAS, RUBROS
 
 validar_whatsapp = RegexValidator(r"^9\d{8}$", "Ingresa un celular peruano de 9 dígitos que empiece con 9.")
 validar_ruc = RegexValidator(r"^(10|20)\d{9}$", "El RUC debe tener 11 dígitos y empezar con 10 o 20.")
+validar_dni = RegexValidator(r"^\d{8}$", "El DNI debe tener 8 dígitos.")
 
 
 class Usuario(AbstractUser):
@@ -21,6 +22,12 @@ class Usuario(AbstractUser):
     rol = models.CharField(max_length=12, choices=Rol.choices, default=Rol.JOVEN)
     email = models.EmailField("correo", unique=True, null=True, blank=True)
     whatsapp = models.CharField(max_length=9, unique=True, null=True, blank=True, validators=[validar_whatsapp])
+    documento = models.CharField(
+        "DNI o RUC", max_length=11, null=True, blank=True, db_index=True,
+        help_text="Postulante: DNI. Empleador: RUC si es empresa o DNI si es persona natural.",
+    )
+    identidad_verificada = models.DateTimeField(
+        null=True, blank=True, help_text="Fecha en que el DNI/RUC se validó con RENIEC/SUNAT.")
     acepto_tratamiento_datos = models.DateTimeField(
         null=True, blank=True,
         help_text="Fecha en que aceptó el tratamiento de datos personales (Ley 29733).",
@@ -31,8 +38,11 @@ class Usuario(AbstractUser):
             self.email = None
         if not self.whatsapp:
             self.whatsapp = None
+        if not self.documento:
+            self.documento = None
         if not self.username:
-            self.username = self.email or self.whatsapp
+            prefijo = {"joven": "dni", "empleador": "doc"}.get(self.rol, "u")
+            self.username = (f"{prefijo}-{self.documento}" if self.documento else None) or self.email or self.whatsapp
         super().save(*args, **kwargs)
 
     @property
@@ -46,6 +56,11 @@ class Usuario(AbstractUser):
     @property
     def es_moderador(self):
         return self.rol == self.Rol.MODERADOR or self.is_staff
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["documento", "rol"], name="documento_unico_por_rol"),
+        ]
 
     def __str__(self):
         return self.get_full_name() or self.username
@@ -100,12 +115,22 @@ class PerfilJoven(models.Model):
 class Empresa(models.Model):
     """Empleador registrado. Sus ofertas solo se publican tras revisión (RF5)."""
 
+    class TipoPersona(models.TextChoices):
+        EMPRESA = "empresa", "Empresa (con RUC)"
+        NATURAL = "natural", "Persona natural (con DNI)"
+
     usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, related_name="empresa")
+    tipo_persona = models.CharField("tipo de empleador", max_length=8, choices=TipoPersona.choices,
+                                    default=TipoPersona.EMPRESA)
     nombre = models.CharField("nombre comercial", max_length=120)
+    razon_social = models.CharField("razón social o nombre (según SUNAT/RENIEC)", max_length=200, blank=True)
     ruc = models.CharField("RUC", max_length=11, blank=True, validators=[validar_ruc],
                            help_text="Opcional para negocios informales, pero acelera la verificación.")
     rubro = models.CharField(max_length=20, choices=RUBROS)
-    zona = models.CharField(max_length=20, choices=ZONAS)
+    zona = models.CharField(max_length=20, choices=ZONAS, blank=True)
+    distrito = models.ForeignKey("ofertas.Distrito", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    estado_sunat = models.CharField("estado y condición en SUNAT", max_length=60, blank=True)
+    validada_en = models.DateTimeField("datos validados con RENIEC/SUNAT el", null=True, blank=True)
     direccion = models.CharField("dirección", max_length=160, blank=True)
     contacto_nombre = models.CharField("persona de contacto", max_length=100)
     verificada = models.BooleanField(default=False)

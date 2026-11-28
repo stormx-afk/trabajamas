@@ -7,9 +7,10 @@
     <h1 style="margin-bottom:4px">{{ oferta.titulo }}</h1>
     <div class="empleador" style="color:var(--suave);margin-bottom:10px">{{ oferta.empleador }}</div>
     <div class="datos" style="margin-bottom:14px">
+      <span class="etiqueta lugar">📍 {{ oferta.lugar }}{% if oferta.zona %} · {{ oferta.get_zona_display }}{% endif %}</span>
       <span class="etiqueta">{{ oferta.get_rubro_display }}</span>
-      <span class="etiqueta">{{ oferta.get_zona_display }}</span>
       <span class="etiqueta">{{ oferta.get_jornada_display }}</span>
+      {% for t in oferta.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
       <span class="etiqueta {% if oferta.es_practica %}practica{% endif %}">{{ oferta.get_tipo_contrato_display }}</span>
       {% if oferta.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>{% endif %}
       {% if oferta.es_ejemplo %}<span class="etiqueta ejemplo">Oferta de ejemplo (ficticia)</span>{% endif %}
@@ -40,8 +41,8 @@
           <button class="boton ancho" style="margin-top:10px" type="submit">Postular con mi perfil</button>
         </form>
       {% elif not user.is_authenticated %}
-        <a class="boton ancho" href="{% url 'cuentas:ingresar' %}?next={{ request.path }}">Ingresa para postular</a>
-        <p style="font-size:.88rem;text-align:center">¿Nuevo? <a href="{% url 'cuentas:registro' %}">Crea tu cuenta</a></p>
+        <a class="boton ancho" href="{% url 'cuentas:ingreso_dni' %}?next={{ request.path }}">Ingresa con tu DNI para postular</a>
+        <p style="font-size:.88rem;text-align:center">No necesitas crear cuenta.</p>
       {% endif %}
       {% if oferta.contacto_whatsapp and not es_duenio %}
         <a class="boton whatsapp ancho" style="margin-top:10px" target="_blank" rel="noopener"

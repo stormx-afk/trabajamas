@@ -10,10 +10,108 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // Los filtros se aplican apenas se cambia un desplegable
-  document.querySelectorAll("form.filtros select").forEach(function (sel) {
-    sel.addEventListener("change", function () { sel.form.submit(); });
+  // ---------- Listas encadenadas: región -> provincia -> distrito ----------
+  var urlUbigeo = document.body.getAttribute("data-url-ubigeo");
+
+  function llenar(select, opciones, textoVacio) {
+    select.innerHTML = "";
+    var vacio = document.createElement("option");
+    vacio.value = ""; vacio.textContent = textoVacio;
+    select.appendChild(vacio);
+    opciones.forEach(function (o) {
+      var op = document.createElement("option");
+      op.value = o[0]; op.textContent = o[1];
+      select.appendChild(op);
+    });
+    select.disabled = opciones.length === 0;
+  }
+
+  function cargarOpciones(nivel, padre) {
+    return fetch(urlUbigeo.replace("NIVEL", nivel) + "?padre=" + encodeURIComponent(padre))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return d.opciones; });
+  }
+
+  document.querySelectorAll("form").forEach(function (form) {
+    var dep = form.querySelector("[data-ubigeo=departamento]");
+    var prov = form.querySelector("[data-ubigeo=provincia]");
+    var dist = form.querySelector("[data-ubigeo=distrito]");
+    if (!dep || !prov || !dist) return;
+    var esFiltro = form.hasAttribute("data-filtros");
+    var vacioProv = prov.options.length ? prov.options[0].textContent : "";
+    var vacioDist = dist.options.length ? dist.options[0].textContent : "";
+    if (!dep.value) prov.disabled = true;
+    if (!prov.value) dist.disabled = true;
+
+    dep.addEventListener("change", function () {
+      llenar(dist, [], vacioDist);
+      if (!dep.value) { llenar(prov, [], vacioProv); form.dispatchEvent(new Event("filtrar")); return; }
+      prov.disabled = true;
+      cargarOpciones("provincias", dep.value).then(function (ops) {
+        llenar(prov, ops, vacioProv);
+        form.dispatchEvent(new Event("filtrar"));
+      });
+    });
+    prov.addEventListener("change", function () {
+      if (!prov.value) { llenar(dist, [], vacioDist); form.dispatchEvent(new Event("filtrar")); return; }
+      dist.disabled = true;
+      cargarOpciones("distritos", prov.value).then(function (ops) {
+        llenar(dist, ops, vacioDist);
+        form.dispatchEvent(new Event("filtrar"));
+      });
+    });
+    if (!esFiltro) form.addEventListener("submit", function () {  // enviar aunque esté deshabilitado
+      prov.disabled = false; dist.disabled = false;
+    });
   });
+
+  var abrirFiltros = document.querySelector("[data-abrir-filtros]");
+  if (abrirFiltros) abrirFiltros.addEventListener("click", function () {
+    var f = abrirFiltros.closest("form");
+    var abierto = f.classList.toggle("abierto");
+    abrirFiltros.setAttribute("aria-expanded", abierto ? "true" : "false");
+  });
+
+  // ---------- Panel de trabajos: los resultados se actualizan solos ----------
+  var filtros = document.querySelector("form[data-filtros]");
+  var resultados = document.getElementById("resultados");
+  if (filtros && resultados) {
+    var ultimo = 0;
+    var actualizar = function () {
+      var params = new URLSearchParams();
+      new FormData(filtros).forEach(function (v, k) { if (v) params.append(k, v); });
+      var qs = params.toString();
+      var peticion = ++ultimo;
+      resultados.classList.add("cargando");
+      fetch("?" + qs, { headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          if (peticion !== ultimo) return;  // llegó una respuesta más nueva
+          resultados.innerHTML = html;
+          resultados.classList.remove("cargando");
+          history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+        })
+        .catch(function () { filtros.submit(); });
+    };
+    filtros.addEventListener("filtrar", actualizar);
+    filtros.querySelectorAll("select:not([data-ubigeo=departamento]):not([data-ubigeo=provincia])").forEach(function (s) {
+      s.addEventListener("change", actualizar);
+    });
+    var espera;
+    var texto = filtros.querySelector("input[name=q]");
+    if (texto) texto.addEventListener("input", function () { clearTimeout(espera); espera = setTimeout(actualizar, 400); });
+    filtros.addEventListener("submit", function (e) { e.preventDefault(); actualizar(); });
+    var limpiar = filtros.querySelector("[data-limpiar]");
+    if (limpiar) limpiar.addEventListener("click", function (e) {
+      e.preventDefault();
+      filtros.querySelectorAll("select").forEach(function (s) { s.value = ""; });
+      if (texto) texto.value = "";
+      var p = filtros.querySelector("[data-ubigeo=provincia]"), d = filtros.querySelector("[data-ubigeo=distrito]");
+      if (p) llenar(p, [], p.options[0] ? p.options[0].textContent : "");
+      if (d) llenar(d, [], d.options[0] ? d.options[0].textContent : "");
+      actualizar();
+    });
+  }
 
   // Pedir confirmación en acciones que no se pueden deshacer
   document.querySelectorAll("form[data-confirmar]").forEach(function (f) {

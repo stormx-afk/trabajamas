@@ -1,33 +1,32 @@
 {% extends "base.html" %}
-{% block titulo %}Ofertas de empleo en Puno · Trabaja+{% endblock %}
+{% block titulo %}Ofertas de empleo · TRABAJA +{% endblock %}
 {% block contenido %}
-<h1>Ofertas de empleo y prácticas</h1>
+<h1>Panel de trabajos</h1>
 <div class="diseno-lista">
-  <form class="tarjeta filtros" method="get" role="search">
+  <form class="tarjeta filtros{% if hay_filtros %} abierto{% endif %}" method="get" role="search" data-filtros>
+    <button type="button" class="boton secundario boton-filtros" aria-expanded="{% if hay_filtros %}true{% else %}false{% endif %}" data-abrir-filtros>
+      <span>Filtros{% if hay_filtros %} (activos){% endif %}</span><span aria-hidden="true">▾</span></button>
+    <div class="cuerpo-filtros">
     <div class="campo"><label for="id_q">Buscar</label>{{ form.q }}</div>
-    <div class="campo"><label for="id_rubro">Rubro</label>{{ form.rubro }}</div>
-    <div class="campo"><label for="id_zona">Zona</label>{{ form.zona }}</div>
-    <div class="campo"><label for="id_tipo">Tipo</label>{{ form.tipo }}</div>
-    <div class="campo"><label for="id_jornada">Jornada</label>{{ form.jornada }}</div>
-    <div class="acciones">
-      <button class="boton" type="submit">Filtrar</button>
-      <a href="{% url 'ofertas:lista' %}">Limpiar</a>
+    <fieldset class="grupo-filtro">
+      <legend>Ubicación</legend>
+      <div class="campo"><label for="id_departamento">Región o departamento</label>{{ form.departamento }}</div>
+      <div class="campo"><label for="id_provincia">Provincia</label>{{ form.provincia }}</div>
+      <div class="campo"><label for="id_distrito">Distrito</label>{{ form.distrito }}</div>
+    </fieldset>
+    <fieldset class="grupo-filtro">
+      <legend>Trabajo</legend>
+      <div class="campo"><label for="id_rubro">Rubro laboral</label>{{ form.rubro }}</div>
+      <div class="campo"><label for="id_tipo_empleo">Tipo de empleo</label>{{ form.tipo_empleo }}</div>
+      <div class="campo"><label for="id_jornada">Jornada laboral</label>{{ form.jornada }}</div>
+      <div class="campo"><label for="id_tipo">Modalidad</label>{{ form.tipo }}</div>
+    </fieldset>
+    <noscript><button class="boton ancho" type="submit">Filtrar</button></noscript>
+    <a class="boton secundario ancho" href="{% url 'ofertas:lista' %}" data-limpiar>Limpiar todos los filtros</a>
     </div>
   </form>
-  <section>
-    <p style="color:var(--suave);margin-top:0">{{ pagina.paginator.count }} oferta{{ pagina.paginator.count|pluralize }} encontrada{{ pagina.paginator.count|pluralize }}</p>
-    <div class="rejilla">
-      {% for o in pagina %}{% include "_tarjeta_oferta.html" %}{% empty %}
-        <div class="tarjeta vacio">No hay ofertas con esos filtros. Prueba quitando alguno.</div>
-      {% endfor %}
-    </div>
-    {% if pagina.has_other_pages %}
-    <nav class="paginacion" aria-label="Páginas">
-      {% if pagina.has_previous %}<a class="boton secundario chico" href="?{{ params }}&pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
-      <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-      {% if pagina.has_next %}<a class="boton secundario chico" href="?{{ params }}&pagina={{ pagina.next_page_number }}">Siguiente →</a>{% endif %}
-    </nav>
-    {% endif %}
+  <section id="resultados" aria-live="polite">
+    {% include "ofertas/_resultados.html" %}
   </section>
 </div>
 {% endblock %}

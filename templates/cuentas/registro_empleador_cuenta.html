@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Contacto y contraseña · TRABAJA +{% endblock %}
+{% block contenido %}
+<div class="formulario-acceso" style="max-width:620px">
+  <ol class="pasos"><li class="hecho">1. Identificación ✓</li><li class="activo">2. Contacto y contraseña</li></ol>
+  <div class="tarjeta borde-azul">
+    <div class="cabecera-acceso">
+      <span class="icono azul">{% include "iconos/maletin.html" %}</span>
+      <div><h1>{{ datos.nombre }}</h1><p>{% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %} {{ datos.documento }} · validado con {% if datos.tipo == "empresa" %}SUNAT{% else %}RENIEC{% endif %}</p></div>
+    </div>
+    <form method="post" novalidate>{% csrf_token %}
+      {% include "_form.html" %}
+      <p class="fuente-dato">Para ingresar usarás tu {% if datos.tipo == "empresa" %}RUC{% else %}DNI{% endif %} y esta contraseña.</p>
+      <button class="boton ancho" style="background:var(--azul)" type="submit">Crear cuenta e ingresar</button>
+    </form>
+  </div>
+  <p style="text-align:center;font-size:.9rem"><a href="{% url 'cuentas:registro_empleador' %}">← Volver al paso 1</a></p>
+</div>
+{% endblock %}

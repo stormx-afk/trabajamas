@@ -23,3 +23,6 @@ services:
         value: "0"
       - key: PYTHON_VERSION
         value: 3.12.7
+      # Consulta RENIEC/SUNAT: el token se escribe en el panel de Render (Environment), nunca en el código
+      - key: DECOLECTA_TOKEN
+        sync: false

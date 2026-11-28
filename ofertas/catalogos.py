@@ -1,4 +1,5 @@
-"""Listas fijas usadas en formularios y filtros."""
+"""Listas fijas usadas en formularios y filtros.
+ZONAS: barrios de la ciudad de Puno (referencia opcional, complementa al distrito)."""
 
 ZONAS = [
     ("centro", "Centro de Puno"),
@@ -16,21 +17,30 @@ ZONAS = [
 ]
 
 RUBROS = [
-    ("ventas", "Ventas y atención al cliente"),
-    ("restaurantes", "Restaurantes y cocina"),
-    ("turismo", "Turismo y hotelería"),
     ("construccion", "Construcción"),
-    ("transporte", "Transporte y reparto"),
-    ("oficina", "Administración y oficina"),
-    ("educacion", "Educación y tutorías"),
-    ("tecnologia", "Tecnología y diseño"),
-    ("limpieza", "Limpieza y mantenimiento"),
-    ("comercio", "Comercio y mercados"),
     ("salud", "Salud"),
-    ("produccion", "Producción, agro y pesca"),
+    ("educacion", "Educación"),
+    ("administracion", "Administración y contabilidad"),
+    ("derecho", "Derecho"),
+    ("ingenieria", "Ingeniería"),
+    ("comercio", "Comercio y ventas"),
+    ("gastronomia", "Gastronomía y turismo"),
+    ("transporte", "Transporte y logística"),
+    ("agricultura", "Agricultura y ganadería"),
+    ("tecnologia", "Tecnología e informática"),
+    ("servicios", "Servicios generales"),
+    ("seguridad", "Seguridad"),
     ("otros", "Otros"),
 ]
 
+# Equivalencia de los rubros de la versión 1 (para migrar datos existentes)
+RUBROS_ANTERIORES = {
+    "ventas": "comercio", "restaurantes": "gastronomia", "turismo": "gastronomia", "construccion": "construccion",
+    "transporte": "transporte", "oficina": "administracion", "educacion": "educacion", "tecnologia": "tecnologia",
+    "limpieza": "servicios", "comercio": "comercio", "salud": "salud", "produccion": "otros", "otros": "otros",
+}
+
+# Modalidad: empleo o práctica (Ley N.° 28518)
 TIPOS_CONTRATO = [
     ("empleo", "Empleo"),
     ("practica_pre", "Práctica preprofesional"),
@@ -38,11 +48,31 @@ TIPOS_CONTRATO = [
 ]
 
 JORNADAS = [
-    ("completo", "Tiempo completo"),
-    ("medio", "Medio tiempo"),
-    ("por_dias", "Por días / fines de semana"),
-    ("por_horas", "Por horas"),
+    ("manana", "Turno mañana"),
+    ("tarde", "Turno tarde"),
+    ("diurna", "Jornada diurna"),
+    ("nocturna", "Jornada nocturna"),
+    ("flexible", "Horario flexible"),
 ]
+
+# Tipo de empleo (una oferta puede tener varios: p. ej. tiempo completo + permanente + técnico)
+TIPOS_EMPLEO = [
+    ("tiempo_completo", "Tiempo completo"),
+    ("medio_tiempo", "Medio tiempo"),
+    ("temporal", "Temporal"),
+    ("permanente", "Permanente"),
+    ("por_contrato", "Por contrato"),
+    ("profesional", "Profesional"),
+    ("tecnico", "Técnico"),
+]
+
+# Equivalencia de la "jornada" de la versión 1 → (nueva jornada, tipos de empleo)
+JORNADAS_ANTERIORES = {
+    "completo": ("diurna", ["tiempo_completo"]),
+    "medio": ("flexible", ["medio_tiempo"]),
+    "por_dias": ("flexible", ["temporal"]),
+    "por_horas": ("flexible", ["medio_tiempo"]),
+}
 
 FUENTES = [
     ("plataforma", "Publicada en Trabaja+"),

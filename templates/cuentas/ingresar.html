@@ -8,6 +8,8 @@
     <input type="hidden" name="next" value="{{ next }}">
     <button class="boton ancho" type="submit">Ingresar</button>
   </form>
-  <p style="margin-top:14px">¿No tienes cuenta? <a href="{% url 'cuentas:registro' %}">Créala aquí</a>, toma menos de 3 minutos.</p>
+  <p style="margin-top:14px;font-size:.92rem">Esta entrada es para cuentas con correo o WhatsApp y para moderadores.<br>
+    Postulantes: <a href="{% url 'cuentas:ingreso_dni' %}">ingreso con DNI</a> ·
+    Empleadores: <a href="{% url 'cuentas:ingresar_empleador' %}">ingreso con RUC o DNI</a></p>
 </div>
 {% endblock %}

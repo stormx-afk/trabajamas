@@ -89,7 +89,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "cuentas:ingresar"
 LOGIN_REDIRECT_URL = "inicio"
-LOGOUT_REDIRECT_URL = "inicio"
+LOGOUT_REDIRECT_URL = "portada"
 
 # Seguridad en producción
 if not DEBUG:
@@ -98,3 +98,12 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = 3600
+
+# Consulta de identidad (RENIEC) y contribuyentes (SUNAT).
+# Las credenciales SOLO se leen del servidor (variables de entorno); nunca llegan al navegador.
+#   IDENTIDAD_PROVEEDOR = "decolecta"  -> API privada api.decolecta.com (token en DECOLECTA_TOKEN)
+#   IDENTIDAD_PROVEEDOR = ""           -> consulta desactivada: no se pueden registrar DNI/RUC nuevos
+IDENTIDAD_PROVEEDOR = os.environ.get("IDENTIDAD_PROVEEDOR", "decolecta" if os.environ.get("DECOLECTA_TOKEN") else "")
+DECOLECTA_TOKEN = os.environ.get("DECOLECTA_TOKEN", "")
+IDENTIDAD_TIMEOUT = 8  # segundos
+IDENTIDAD_MAX_CONSULTAS_POR_HORA = int(os.environ.get("IDENTIDAD_MAX_CONSULTAS_POR_HORA", "10"))

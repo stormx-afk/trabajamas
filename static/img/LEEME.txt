@@ -1,0 +1,12 @@
+FOTOS REALES DE TRABAJA +
+Coloca aquí las fotos con estos nombres exactos (formato .jpg). Si una foto no está, la página usa la ilustración.
+
+  portada-obrero.jpg     Portada: obrero de construcción con casco (foto vertical)
+  portada-abogado.jpg    Portada: abogado o abogada (foto vertical)
+  portada-enfermera.jpg  Portada: enfermera o enfermero (foto vertical)
+  postulante.jpg         Pantalla "Ingreso con DNI": joven buscando trabajo (foto vertical o cuadrada)
+  empleador.jpg          Pantalla "Ingreso con cuenta": dueño de negocio o empleador (foto vertical o cuadrada)
+  puno.jpg               Inicio de ofertas: ciudad de Puno o lago Titicaca (foto horizontal)
+
+La portada muestra las fotos solo si están las tres (obrero, abogado y enfermera).
+Usa fotos con licencia libre (por ejemplo, de pexels.com o unsplash.com) y de tamaño mediano (menos de 400 KB cada una).

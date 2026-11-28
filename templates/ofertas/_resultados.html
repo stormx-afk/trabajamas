@@ -1,0 +1,16 @@
+<p class="contador">{{ pagina.paginator.count }} oferta{{ pagina.paginator.count|pluralize }} encontrada{{ pagina.paginator.count|pluralize }}</p>
+<div class="rejilla">
+  {% for o in pagina %}{% include "_tarjeta_oferta.html" %}{% empty %}
+    <div class="tarjeta vacio sin-resultados">
+      <b>No hay ofertas que coincidan con tu búsqueda.</b><br>
+      {% if hay_filtros %}Prueba quitando algún filtro o eligiendo una ubicación más amplia.{% else %}Todavía no hay ofertas publicadas.{% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% if pagina.has_other_pages %}
+<nav class="paginacion" aria-label="Páginas">
+  {% if pagina.has_previous %}<a class="boton secundario chico" href="?{{ params }}&pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boton secundario chico" href="?{{ params }}&pagina={{ pagina.next_page_number }}">Siguiente →</a>{% endif %}
+</nav>
+{% endif %}

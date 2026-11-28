@@ -35,8 +35,9 @@
   <tbody>
   {% for e in empresas %}
     <tr>
-      <td>{{ e.nombre }}<div style="font-size:.82rem;color:var(--suave)">{{ e.get_rubro_display }} · {{ e.direccion }}</div></td>
-      <td>{{ e.ruc|default:"—" }}</td>
+      <td>{{ e.nombre }}<div style="font-size:.82rem;color:var(--suave)">{{ e.get_rubro_display }} · {{ e.direccion }}</div>
+        {% if e.validada_en %}<span class="etiqueta verificada">Datos validados con {% if e.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}</span>{% if e.estado_sunat %} <small>{{ e.estado_sunat }}</small>{% endif %}{% endif %}</td>
+      <td>{{ e.ruc|default:e.usuario.documento|default:"—" }}</td>
       <td>{{ e.contacto_nombre }}<div style="font-size:.82rem">{{ e.usuario.whatsapp|default:"" }} {{ e.usuario.email|default:"" }}</div></td>
       <td>{{ e.get_zona_display }}</td>
       <td class="acciones">

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static imagenes %}
+{% block titulo %}TRABAJA + · Encuentra trabajo en Puno{% endblock %}
+{% block contenido %}
+<section class="portada-principal">
+  <div>
+    <p class="marca-grande" aria-label="TRABAJA +">TRABAJA<span>+</span></p>
+    <h1>Bienvenido a la plataforma de empleo de Puno</h1>
+    <p class="frase">Tu próxima oportunidad está aquí. Encuentra en un solo lugar los empleos y prácticas que hoy están dispersos en redes, páginas web y avisos de la ciudad, revisados para que postules con confianza.</p>
+
+    {% if user.is_authenticated %}
+      <div class="continuar">
+        <span>Hola, <b>{{ user.first_name|default:user }}</b>. Ya ingresaste.</span>
+        {% if user.es_empleador %}<a class="boton chico" href="{% url 'ofertas:panel_empleador' %}">Ir a mis ofertas</a>
+        {% elif user.es_moderador %}<a class="boton chico" href="{% url 'gestion:panel' %}">Ir a moderación</a>
+        {% else %}<a class="boton chico" href="{% url 'ofertas:lista' %}">Ver ofertas</a>{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="accesos">
+      <a class="acceso postulante" href="{% url 'cuentas:ingreso_dni' %}">
+        <span class="icono">{% include "iconos/dni.html" %}</span>
+        <span class="tipo">Postulante</span>
+        <b>Ingreso con DNI</b>
+        <small>Busco trabajo. Entro solo con mi DNI, sin crear cuenta ni contraseña.</small>
+      </a>
+      <a class="acceso empleador" href="{% url 'cuentas:ingresar_empleador' %}">
+        <span class="icono">{% include "iconos/maletin.html" %}</span>
+        <span class="tipo">Empleador</span>
+        <b>Ingreso con cuenta</b>
+        <small>Publico ofertas y gestiono mis convocatorias con mi RUC o DNI y contraseña.</small>
+      </a>
+    </div>
+    <div class="debajo-accesos">
+      <a href="{% url 'ofertas:lista' %}">Ver las {{ total_vigentes }} ofertas sin ingresar →</a>
+      <span>¿Empleador nuevo? <a href="{% url 'cuentas:registro_empleador' %}">Crea tu cuenta</a></span>
+    </div>
+  </div>
+  {% foto "portada-obrero" as f1 %}{% foto "portada-abogado" as f2 %}{% foto "portada-enfermera" as f3 %}
+  {% if f1 and f2 and f3 %}
+  <div class="ilustracion-caja collage">
+    <figure class="c1"><img src="{% static f1 %}" alt="Obrero de construcción con casco de seguridad" width="400" height="560"><figcaption>Construcción</figcaption></figure>
+    <figure class="c2"><img src="{% static f2 %}" alt="Abogado en su lugar de trabajo" width="400" height="560"><figcaption>Derecho</figcaption></figure>
+    <figure class="c3"><img src="{% static f3 %}" alt="Enfermera con uniforme de salud" width="400" height="560"><figcaption>Salud</figcaption></figure>
+  </div>
+  {% else %}
+  <div class="ilustracion-caja">{% include "_ilustracion_portada.html" %}</div>
+  {% endif %}
+</section>
+
+<section class="beneficios" aria-label="Beneficios">
+  <div class="beneficio"><h3>Todas las profesiones</h3><p>Construcción, oficinas, salud, turismo, comercio y más. Empleos y prácticas para todos.</p></div>
+  <div class="beneficio"><h3>Ofertas revisadas</h3><p>Cada oferta pasa por un moderador. Nunca pagues para postular a un empleo.</p></div>
+  <div class="beneficio"><h3>Desde tu celular</h3><p>Postula con un clic, descarga tu CV y sigue el estado de cada postulación.</p></div>
+</section>
+{% endblock %}

@@ -2,14 +2,21 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_POST
 
 from cuentas.permisos import solo
 from gestion.models import registrar
 from .catalogos import RUBROS
 from .forms import FiltroForm, OfertaForm, PostulacionForm, ReporteForm
-from .models import Oferta, Postulacion
+from .models import Distrito, Oferta, Postulacion, Provincia
+
+
+def portada(request):
+    """Pantalla inicial: presentación y los dos tipos de acceso."""
+    return render(request, "portada.html", {"total_vigentes": Oferta.objects.vigentes().count()})
 
 
 def inicio(request):
@@ -26,22 +33,56 @@ def inicio(request):
 
 
 def lista(request):
-    """Buscador con filtros por zona, rubro y tipo de contrato (RF3)."""
+    """Panel de trabajos con filtros combinables (RF3): ubicación (región > provincia > distrito),
+    rubro, tipo de empleo, jornada, modalidad y texto. Si la petición viene del JavaScript
+    de la página, solo devuelve el bloque de resultados para actualizarlo sin recargar."""
     form = FiltroForm(request.GET or None)
-    ofertas = Oferta.objects.vigentes().select_related("empresa")
+    ofertas = (Oferta.objects.vigentes()
+               .select_related("empresa", "distrito__provincia__departamento")
+               .prefetch_related("tipos_empleo"))
+    hay_filtros = False
     if form.is_valid():
         d = form.cleaned_data
+        hay_filtros = any(d.values())
         if d["q"]:
             ofertas = ofertas.filter(Q(titulo__icontains=d["q"]) | Q(descripcion__icontains=d["q"])
                                      | Q(requisitos__icontains=d["q"]) | Q(empresa__nombre__icontains=d["q"])
                                      | Q(nombre_empleador__icontains=d["q"]))
-        for campo, filtro in [("rubro", "rubro"), ("zona", "zona"), ("tipo", "tipo_contrato"), ("jornada", "jornada")]:
-            if d[campo]:
-                ofertas = ofertas.filter(**{filtro: d[campo]})
+        if d["distrito"]:
+            ofertas = ofertas.filter(distrito_id=d["distrito"])
+        elif d["provincia"]:
+            ofertas = ofertas.filter(distrito__provincia_id=d["provincia"])
+        elif d["departamento"]:
+            ofertas = ofertas.filter(distrito__provincia__departamento_id=d["departamento"])
+        if d["rubro"]:
+            ofertas = ofertas.filter(rubro=d["rubro"])
+        if d["tipo_empleo"]:
+            ofertas = ofertas.filter(tipos_empleo__codigo=d["tipo_empleo"])
+        if d["jornada"]:
+            ofertas = ofertas.filter(jornada=d["jornada"])
+        if d["tipo"]:
+            ofertas = ofertas.filter(tipo_contrato=d["tipo"])
+    ofertas = ofertas.distinct()
     pagina = Paginator(ofertas, 12).get_page(request.GET.get("pagina"))
     params = request.GET.copy()
     params.pop("pagina", None)
-    return render(request, "ofertas/lista.html", {"form": form, "pagina": pagina, "params": params.urlencode()})
+    contexto = {"form": form, "pagina": pagina, "params": params.urlencode(), "hay_filtros": hay_filtros}
+    if request.headers.get("X-Requested-With") == "fetch":
+        return render(request, "ofertas/_resultados.html", contexto)
+    return render(request, "ofertas/lista.html", contexto)
+
+
+@cache_control(max_age=86400, public=True)
+def ubigeo(request, nivel):
+    """Lista de provincias de una región o de distritos de una provincia (para las listas encadenadas)."""
+    padre = request.GET.get("padre", "")
+    if nivel == "provincias" and len(padre) == 2 and padre.isdigit():
+        datos = Provincia.objects.filter(departamento_id=padre)
+    elif nivel == "distritos" and len(padre) == 4 and padre.isdigit():
+        datos = Distrito.objects.filter(provincia_id=padre)
+    else:
+        datos = []
+    return JsonResponse({"opciones": [[x.pk, str(x)] for x in datos]})
 
 
 def detalle(request, pk):
@@ -123,6 +164,7 @@ def publicar(request, pk=None):
         o.fuente = "plataforma"
         o.estado = Oferta.Estado.REVISION  # toda edición vuelve a revisión
         o.save()
+        form.save_m2m()
         registrar(request.user, "Editó oferta" if pk else "Publicó oferta", o)
         messages.success(request, "Oferta enviada. Quedará visible cuando un moderador la apruebe.")
         return redirect("ofertas:panel_empleador")

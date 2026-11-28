@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static imagenes %}
+{% block titulo %}Ingreso con DNI · Postulante · TRABAJA +{% endblock %}
+{% block contenido %}
+{% foto "postulante" as imagen %}
+<div class="acceso-con-foto{% if imagen %} con-foto{% endif %}">
+{% if imagen %}<figure class="foto-acceso borde-rojo"><img src="{% static imagen %}" alt="Joven buscando empleo desde su celular" width="600" height="800"></figure>{% endif %}
+<div class="formulario-acceso">
+  <div class="tarjeta borde-rojo">
+    <div class="cabecera-acceso">
+      <span class="icono rojo">{% include "iconos/dni.html" %}</span>
+      <div><h1>Ingreso con DNI</h1><p>Postulante · No necesitas crear cuenta ni contraseña</p></div>
+    </div>
+    <form method="post" novalidate>{% csrf_token %}
+      {% include "_form.html" %}
+      <button class="boton ancho" type="submit">Ingresar</button>
+    </form>
+    <p class="ayuda" style="font-size:.85rem;color:var(--suave);margin-top:12px">
+      La primera vez validamos tu DNI con RENIEC y te mostramos tus nombres para que los confirmes.
+      No necesitas contraseña.
+    </p>
+  </div>
+  <p style="text-align:center;font-size:.9rem">¿Eres empleador? <a href="{% url 'cuentas:ingresar_empleador' %}">Ingresa con tu cuenta</a>
+    · <a href="{% url 'cuentas:ingresar' %}">Otras formas de ingresar</a></p>
+</div>
+</div>
+{% endblock %}

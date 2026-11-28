@@ -4,7 +4,71 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cuentas.models import Empresa, validar_whatsapp
-from .catalogos import FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, ZONAS
+from .catalogos import FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, TIPOS_EMPLEO, ZONAS
+
+PALABRAS_MENORES = {"de", "del", "la", "las", "los", "y", "el", "en"}
+
+
+def nombre_legible(texto):
+    """'SAN ROMAN' -> 'San Roman'; 'PROVINCIA CONSTITUCIONAL DEL CALLAO' -> 'Provincia Constitucional del Callao'."""
+    palabras = texto.lower().split()
+    return " ".join(p if (i and p in PALABRAS_MENORES) else p.capitalize() for i, p in enumerate(palabras))
+
+
+class Departamento(models.Model):
+    """Ubigeo INEI. 24 departamentos + Provincia Constitucional del Callao."""
+    codigo = models.CharField(max_length=2, primary_key=True)
+    nombre = models.CharField(max_length=60)
+
+    class Meta:
+        ordering = ["nombre"]
+
+    def __str__(self):
+        if self.codigo == "07":
+            return "Callao (Provincia Constitucional)"
+        return nombre_legible(self.nombre)
+
+
+class Provincia(models.Model):
+    codigo = models.CharField(max_length=4, primary_key=True)
+    nombre = models.CharField(max_length=60)
+    departamento = models.ForeignKey(Departamento, on_delete=models.PROTECT, related_name="provincias")
+
+    class Meta:
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return nombre_legible(self.nombre)
+
+
+class Distrito(models.Model):
+    codigo = models.CharField("ubigeo", max_length=6, primary_key=True)
+    nombre = models.CharField(max_length=60)
+    provincia = models.ForeignKey(Provincia, on_delete=models.PROTECT, related_name="distritos")
+
+    class Meta:
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return nombre_legible(self.nombre)
+
+    @property
+    def ubicacion_completa(self):
+        return f"{self}, {self.provincia} – {self.provincia.departamento}"
+
+
+class TipoEmpleo(models.Model):
+    codigo = models.CharField(max_length=20, primary_key=True)
+    nombre = models.CharField(max_length=40)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden"]
+        verbose_name = "tipo de empleo"
+        verbose_name_plural = "tipos de empleo"
+
+    def __str__(self):
+        return self.nombre
 
 
 class OfertaQuerySet(models.QuerySet):
@@ -25,9 +89,13 @@ class Oferta(models.Model):
                                         help_text="Solo para ofertas de fuente externa sin empresa registrada.")
     titulo = models.CharField("puesto", max_length=120)
     rubro = models.CharField(max_length=20, choices=RUBROS)
-    zona = models.CharField(max_length=20, choices=ZONAS)
-    tipo_contrato = models.CharField("tipo", max_length=15, choices=TIPOS_CONTRATO, default="empleo")
-    jornada = models.CharField(max_length=10, choices=JORNADAS)
+    distrito = models.ForeignKey(Distrito, null=True, blank=True, on_delete=models.PROTECT, related_name="ofertas",
+                                 help_text="Ubicación del puesto (departamento, provincia y distrito).")
+    zona = models.CharField("zona o referencia", max_length=20, choices=ZONAS, blank=True,
+                            help_text="Opcional: barrio de la ciudad de Puno.")
+    tipo_contrato = models.CharField("modalidad", max_length=15, choices=TIPOS_CONTRATO, default="empleo")
+    tipos_empleo = models.ManyToManyField(TipoEmpleo, blank=True, related_name="ofertas", verbose_name="tipo de empleo")
+    jornada = models.CharField("jornada laboral", max_length=10, choices=JORNADAS)
     sueldo = models.CharField(max_length=60, blank=True, help_text="Ej.: S/ 1,130 mensual, S/ 50 por día, a tratar")
     vacantes = models.PositiveSmallIntegerField(default=1)
     descripcion = models.TextField("descripción del trabajo")
@@ -49,7 +117,7 @@ class Oferta(models.Model):
 
     class Meta:
         ordering = ["-creada"]
-        indexes = [models.Index(fields=["estado", "fecha_vencimiento"]), models.Index(fields=["rubro", "zona"])]
+        indexes = [models.Index(fields=["estado", "fecha_vencimiento"]), models.Index(fields=["rubro", "jornada"])]
 
     def __str__(self):
         return f"{self.titulo} – {self.empleador}"
@@ -68,6 +136,14 @@ class Oferta(models.Model):
     @property
     def verificada(self):
         return bool(self.empresa and self.empresa.verificada)
+
+    @property
+    def lugar(self):
+        if self.distrito_id:
+            d = self.distrito
+            dep = d.provincia.departamento
+            return f"{d} – {dep}" if d.nombre == d.provincia.nombre else f"{d}, {d.provincia} – {dep}"
+        return self.get_zona_display() or "Lugar no indicado"
 
     @property
     def es_practica(self):

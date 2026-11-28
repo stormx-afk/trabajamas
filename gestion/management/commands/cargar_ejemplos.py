@@ -12,7 +12,8 @@ from django.utils import timezone
 
 from cuentas.models import Empresa, PerfilJoven, Usuario
 from gestion.models import registrar
-from ofertas.models import Oferta, Postulacion, Reporte
+from ofertas.catalogos import RUBROS_ANTERIORES
+from ofertas.models import Oferta, Postulacion, Reporte, TipoEmpleo
 
 CLAVE_DEMO = "TrabajaMas2026"
 
@@ -85,22 +86,111 @@ JOVENES = [
 ]
 
 
+# Rubro, jornada, tipos de empleo y distrito (ubigeo INEI) de cada oferta de ejemplo
+AJUSTES = {
+    "Recepcionista de hostal": ("gastronomia", "diurna", ["tiempo_completo", "permanente"], "210101"),
+    "Personal de limpieza (fines de semana)": ("servicios", "manana", ["temporal"], "210101"),
+    "Guía turístico para islas Uros y Taquile": ("gastronomia", "manana", ["temporal", "tecnico"], "210101"),
+    "Practicante de marketing digital": ("comercio", "tarde", ["medio_tiempo"], "210101"),
+    "Mozo / moza": ("gastronomia", "diurna", ["tiempo_completo"], "210101"),
+    "Ayudante de cocina": ("gastronomia", "diurna", ["tiempo_completo", "permanente"], "210101"),
+    "Vendedor de mostrador": ("comercio", "diurna", ["tiempo_completo", "permanente"], "210101"),
+    "Repartidor con moto propia": ("transporte", "tarde", ["medio_tiempo"], "210101"),
+    "Ayudante de panadería (madrugada)": ("gastronomia", "nocturna", ["tiempo_completo"], "210101"),
+    "Tutor de matemática para preuniversitarios": ("educacion", "tarde", ["medio_tiempo", "profesional"], "210101"),
+    "Practicante de administración": ("administracion", "diurna", ["tiempo_completo"], "210101"),
+    "Tejedora / tejedor a máquina": ("otros", "diurna", ["tiempo_completo", "tecnico"], "210101"),
+    "Técnico en farmacia": ("salud", "diurna", ["tiempo_completo", "permanente", "tecnico"], "210101"),
+    "Vendedora para tienda de abarrotes": ("comercio", "diurna", ["tiempo_completo"], "210101"),
+    "Ayudante de mecánica": ("transporte", "diurna", ["tiempo_completo", "tecnico"], "210101"),
+    "Cajero para pollería": ("gastronomia", "nocturna", ["medio_tiempo"], "210101"),
+    "Encuestadores (proyecto de 2 semanas)": ("otros", "diurna", ["temporal", "por_contrato"], "211101"),
+    "Diseñador gráfico freelance": ("tecnologia", "flexible", ["por_contrato"], "210101"),
+    "Ayudante de construcción": ("construccion", "diurna", ["temporal"], "210101"),
+    "Atención al cliente para tienda de celulares": ("comercio", "diurna", ["tiempo_completo"], "210101"),
+    "Operario de obra": ("construccion", "diurna", ["temporal", "por_contrato"], "210101"),
+    "Gana S/ 3,000 desde casa": ("otros", "flexible", [], None),
+}
+
+# Ofertas de ejemplo en otras provincias y regiones, para probar el filtro por ubicación
+OFERTAS_OTRAS_ZONAS = [
+    # (titulo, empleador, rubro, jornada, tipos, distrito, sueldo, descripcion, requisitos)
+    ("Asistente contable", "Estudio Contable Altiplano", "administracion", "diurna", ["tiempo_completo", "profesional"],
+     "211101", "S/ 1,800 mensual", "Registro de compras y ventas, declaraciones mensuales.", "Bachiller en Contabilidad."),
+    ("Abogado(a) junior", "Estudio Jurídico Andino", "derecho", "diurna", ["tiempo_completo", "profesional", "permanente"],
+     "211101", "S/ 2,500 mensual", "Apoyo en procesos civiles y laborales.", "Abogado(a) colegiado(a)."),
+    ("Ingeniero(a) civil residente", "Constructora Ilave", "ingenieria", "diurna", ["por_contrato", "profesional"],
+     "210501", "S/ 4,500 mensual", "Residencia de obra de saneamiento por 6 meses.", "Ingeniero civil colegiado, 2 años de experiencia."),
+    ("Agente de seguridad (turno noche)", "Seguridad Lago Azul", "seguridad", "nocturna", ["tiempo_completo", "permanente"],
+     "210101", "S/ 1,400 mensual", "Vigilancia de local comercial.", "Curso SUCAMEC vigente."),
+    ("Técnico agropecuario", "Asociación de Productores de Azángaro", "agricultura", "manana", ["temporal", "tecnico"],
+     "210201", "S/ 1,600 mensual", "Asistencia técnica a productores de leche y quinua.", "Técnico agropecuario."),
+    ("Enfermero(a) para clínica", "Clínica Misti Salud", "salud", "flexible", ["tiempo_completo", "profesional"],
+     "040101", "S/ 3,000 mensual", "Atención en hospitalización por turnos rotativos.", "Licenciado(a) en Enfermería, colegiado(a) y habilitado(a)."),
+]
+
+DNI_JOVENES = ["70000001", "70000002", "70000003", "70000004"]  # mismo orden que JOVENES
+DNI_PERSONA_NATURAL = "40000005"  # Panadería Doña Sabina (sin RUC)
+
+
 class Command(BaseCommand):
     help = "Carga empresas, jóvenes, ofertas y postulaciones de ejemplo (ficticias)."
 
     def add_arguments(self, parser):
         parser.add_argument("--borrar", action="store_true", help="Borra antes los datos de ejemplo existentes.")
 
+    def actualizar_ejemplos(self, mod):
+        """Pone al día las ofertas de ejemplo con los catálogos actuales (también en una base ya cargada)."""
+        hoy = timezone.localdate()
+        for o in Oferta.objects.filter(es_ejemplo=True):
+            if o.titulo in AJUSTES:
+                rubro, jornada, tipos, distrito = AJUSTES[o.titulo]
+                o.rubro, o.jornada, o.distrito_id = rubro, jornada, distrito
+                o.save(update_fields=["rubro", "jornada", "distrito"])
+                o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        for i, (titulo, empleador, rubro, jornada, tipos, distrito, sueldo, desc, req) in enumerate(OFERTAS_OTRAS_ZONAS):
+            o, creada = Oferta.objects.get_or_create(
+                titulo=titulo, es_ejemplo=True,
+                defaults=dict(nombre_empleador=empleador, rubro=rubro, jornada=jornada, distrito_id=distrito,
+                              sueldo=sueldo, descripcion=desc, requisitos=req, fuente="web", estado="publicada",
+                              fecha_vencimiento=hoy + timedelta(days=15 + i * 4), creado_por=mod,
+                              revisado_por=mod, fecha_revision=timezone.now(), contacto_whatsapp=f"95110040{i}"))
+            if creada:
+                o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        from cuentas.models import Empresa as E
+        for e in E.objects.filter(usuario__username__endswith="@demo.trabajamas"):
+            e.rubro = RUBROS_ANTERIORES.get(e.rubro, e.rubro)
+            e.distrito_id = e.distrito_id or "210101"
+            e.save(update_fields=["rubro", "distrito"])
+
+    def asignar_documentos(self):
+        """Cuentas de prueba: RUC o DNI para empleadores y DNI para postulantes."""
+        for i, (nombre, *_resto) in enumerate(EMPRESAS):
+            ruc = EMPRESAS[i][5]
+            u = Usuario.objects.filter(username=f"empresa{i + 1}@demo.trabajamas").first()
+            if not u:
+                continue
+            u.documento = ruc or DNI_PERSONA_NATURAL
+            u.save(update_fields=["documento"])
+            Empresa.objects.filter(usuario=u).update(tipo_persona="empresa" if ruc else "natural")
+        for (nom, ape, wsp, correo, *_r), dni in zip(JOVENES, DNI_JOVENES):
+            Usuario.objects.filter(rol="joven", username=correo or wsp).update(documento=dni)
+
     @transaction.atomic
     def handle(self, *args, **opts):
         random.seed(7)
         if opts["borrar"]:
+            Postulacion.objects.filter(oferta__es_ejemplo=True).delete()
             Oferta.objects.filter(es_ejemplo=True).delete()
             Usuario.objects.filter(username__endswith="@demo.trabajamas").delete()
             Usuario.objects.filter(email__endswith="@ejemplo.pe").delete()
             Usuario.objects.filter(whatsapp__startswith="951100").delete()
         if Oferta.objects.filter(es_ejemplo=True).exists():
-            self.stdout.write(self.style.WARNING("Ya hay datos de ejemplo. Usa --borrar para recargarlos."))
+            self.asignar_documentos()
+            mod = Usuario.objects.filter(username="moderador").first()
+            self.actualizar_ejemplos(mod)
+            self.stdout.write(self.style.WARNING("Ya hay datos de ejemplo (se actualizaron DNI/RUC de las cuentas de prueba). "
+                                                 "Usa --borrar para recargarlos."))
             return
 
         hoy = timezone.localdate()
@@ -124,7 +214,7 @@ class Command(BaseCommand):
             u.set_password(CLAVE_DEMO)
             u.save()
             empresas.append(Empresa.objects.create(
-                usuario=u, nombre=nombre, rubro=rubro, zona=zona, contacto_nombre=contacto, ruc=ruc,
+                usuario=u, nombre=nombre, rubro=RUBROS_ANTERIORES.get(rubro, rubro), zona=zona, distrito_id="210101", contacto_nombre=contacto, ruc=ruc,
                 direccion="Dirección de ejemplo", verificada=verificada,
                 verificada_por=mod if verificada else None, fecha_verificacion=timezone.now() if verificada else None,
             ))
@@ -189,13 +279,15 @@ class Command(BaseCommand):
         for p in Postulacion.objects.filter(oferta__es_ejemplo=True):
             Postulacion.objects.filter(pk=p.pk).update(creada=ahora - timedelta(days=random.randint(0, 25)))
 
+        self.asignar_documentos()
+        self.actualizar_ejemplos(mod)
         Reporte.objects.create(oferta=ofertas[17], motivo="vencida", detalle="Llamé y me dijeron que ya no buscan.")
         registrar(mod, "Cargó datos de ejemplo", "Sistema", f"{len(ofertas)} ofertas, {len(jovenes)} jóvenes")
 
         self.stdout.write(self.style.SUCCESS(
             f"Listo: {len(empresas)} empresas, {len(ofertas) + 2} ofertas, {len(jovenes)} jóvenes.\n"
-            f"Cuentas de prueba (contraseña para todas: {CLAVE_DEMO}):\n"
-            f"  Moderador:  moderador\n"
-            f"  Empleador:  empresa1@demo.trabajamas  (Hostal Kantuta Andina)\n"
-            f"  Joven:      luz@ejemplo.pe  o  951100201"
+            f"Cuentas de prueba:\n"
+            f"  Postulante (ingreso con DNI): DNI 70000001\n"
+            f"  Empleador (ingreso con cuenta): RUC 20600000011, contraseña {CLAVE_DEMO}\n"
+            f"  Moderador: usuario moderador, contraseña {CLAVE_DEMO}"
         ))

@@ -6,6 +6,7 @@ app_name = "ofertas"
 urlpatterns = [
     path("", views.lista, name="lista"),
     path("<int:pk>/", views.detalle, name="detalle"),
+    path("ubigeo/<str:nivel>/", views.ubigeo, name="ubigeo"),
     path("<int:pk>/postular/", views.postular, name="postular"),
     path("<int:pk>/reportar/", views.reportar, name="reportar"),
     path("mis-postulaciones/", views.mis_postulaciones, name="mis_postulaciones"),

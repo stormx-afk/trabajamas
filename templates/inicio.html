@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% load static imagenes %}
 {% block contenido %}
-<section class="portada">
+{% foto "puno" as fpuno %}
+<section class="portada"{% if fpuno %} style="background: linear-gradient(90deg, rgba(20,42,82,.92) 0%, rgba(20,42,82,.75) 55%, rgba(20,42,82,.35) 100%), url('{% static fpuno %}') center/cover"{% endif %}>
   <h1>Las ofertas de trabajo de Puno, en un solo lugar</h1>
   <p>Reunimos los empleos y prácticas que hoy están dispersos en grupos de Facebook, WhatsApp, páginas web y avisos frente a la riel. Revisamos cada oferta antes de publicarla y puedes postular desde tu celular.</p>
   <div class="cifras">
@@ -9,7 +11,7 @@
   </div>
   <form class="buscador-rapido" method="get" action="{% url 'ofertas:lista' %}" role="search">
     <input type="text" name="q" placeholder="¿Qué trabajo buscas? Ej.: mesero, ventas" aria-label="Buscar">
-    {{ filtro.zona }}
+    {{ filtro.departamento }}
     <button class="boton" type="submit">Buscar</button>
   </form>
 </section>
@@ -32,13 +34,13 @@
 <div class="rejilla" style="margin-top:28px">
   <div class="tarjeta">
     <h3>¿Buscas trabajo?</h3>
-    <p>Crea tu perfil una vez, genera tu CV y postula con un clic. Ves en qué estado está cada postulación.</p>
-    <a class="boton" href="{% url 'cuentas:registro' %}?rol=joven">Crear mi cuenta</a>
+    <p>Ingresa solo con tu DNI, genera tu CV y postula con un clic. Ves en qué estado está cada postulación.</p>
+    <a class="boton" href="{% url 'cuentas:ingreso_dni' %}">Ingresar con mi DNI</a>
   </div>
   <div class="tarjeta">
     <h3>¿Tienes un negocio?</h3>
     <p>Publica tus ofertas gratis y recibe postulantes con su CV. Verificamos tu negocio para que los jóvenes confíen.</p>
-    <a class="boton secundario" href="{% url 'cuentas:registro' %}?rol=empleador">Publicar ofertas</a>
+    <a class="boton secundario" href="{% url 'cuentas:registro_empleador' %}">Crear cuenta de empleador</a>
   </div>
   <div class="tarjeta">
     <h3>Ofertas seguras</h3>

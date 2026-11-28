@@ -2,8 +2,10 @@
   <h3>{{ o.titulo }}</h3>
   <div class="empleador">{{ o.empleador }}</div>
   <div class="datos">
-    <span class="etiqueta">{{ o.get_zona_display }}</span>
+    <span class="etiqueta lugar">📍 {{ o.lugar }}</span>
+    <span class="etiqueta">{{ o.get_rubro_display }}</span>
     <span class="etiqueta">{{ o.get_jornada_display }}</span>
+    {% for t in o.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
     {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
     {% if o.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>
     {% elif o.fuente != "plataforma" %}<span class="etiqueta externa">Fuente: {{ o.get_fuente_display }}</span>{% endif %}

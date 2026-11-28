@@ -3,11 +3,18 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
 
 from gestion.models import registrar
 from ofertas.models import Postulacion
-from .forms import EmpresaForm, IngresarForm, PerfilJovenForm, RegistroForm
-from .models import Empresa, PerfilJoven
+from . import identidad
+from .forms import (ConfirmarDNIForm, EmpleadorCuentaForm, EmpleadorDocumentoForm, EmpresaForm, IngresarEmpleadorForm,
+                    IngresarForm, IngresoDNIForm, PerfilJovenForm, RegistroForm)
+from .models import Empresa, PerfilJoven, Usuario
+
+BACKEND = "cuentas.backends.CorreoOWhatsappBackend"
 from .permisos import solo
 
 
@@ -17,17 +24,172 @@ class Ingresar(LoginView):
     redirect_authenticated_user = True
 
 
-def registro(request):
+class IngresarEmpleador(LoginView):
+    """Ingreso con cuenta – Empleador: RUC o DNI y contraseña."""
+    template_name = "cuentas/ingresar_empleador.html"
+    authentication_form = IngresarEmpleadorForm
+    redirect_authenticated_user = True
+
+    def get_success_url(self):
+        if self.get_redirect_url():
+            return self.get_redirect_url()
+        return reverse("gestion:panel" if self.request.user.es_moderador else "ofertas:panel_empleador")
+
+
+def _ubigeo_a_distrito(codigo):
+    from ofertas.models import Distrito
+    return Distrito.objects.filter(pk=codigo).first() if codigo and len(codigo) == 6 else None
+
+
+def registro_empleador(request):
+    """Paso 1: tipo y número de documento -> consulta a SUNAT (RUC) o RENIEC (DNI) -> revisión de datos."""
     if request.user.is_authenticated:
         return redirect("inicio")
-    form = RegistroForm(request.POST or None, initial={"rol": request.GET.get("rol", "joven")})
+    datos = request.session.get("empleador_validado")
+    if request.method == "POST" and request.POST.get("accion") == "otro":
+        request.session.pop("empleador_validado", None)
+        return redirect("cuentas:registro_empleador")
+    form = EmpleadorDocumentoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        tipo, doc = form.cleaned_data["tipo_persona"], form.cleaned_data["documento"]
+        if identidad.limite_superado(request):
+            form.add_error(None, "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo.")
+        else:
+            try:
+                if tipo == "empresa":
+                    c = identidad.consultar_ruc(doc)
+                    if not c.activo:
+                        raise identidad.NoEncontrado()
+                    datos = {"tipo": tipo, "documento": doc, "nombre": c.razon_social, "estado": c.estado,
+                             "condicion": c.condicion, "direccion": c.direccion, "ubigeo": c.ubigeo,
+                             "lugar": " – ".join(x for x in [c.distrito, c.provincia, c.departamento] if x)}
+                else:
+                    p = identidad.consultar_dni(doc)
+                    datos = {"tipo": tipo, "documento": doc, "nombre": p.nombre_completo, "nombres": p.nombres,
+                             "apellidos": p.apellidos}
+                request.session["empleador_validado"] = datos
+                registrar(None, "Consultó documento de empleador", f"{'RUC' if tipo == 'empresa' else 'DNI'} {doc}")
+                return redirect("cuentas:registro_empleador")
+            except identidad.NoEncontrado:
+                form.add_error("documento", "No encontramos ese RUC activo en SUNAT." if tipo == "empresa"
+                               else "Ese DNI no es válido según RENIEC.")
+            except identidad.ErrorConsulta as e:
+                form.add_error(None, e.mensaje)
+    return render(request, "cuentas/registro_empleador.html", {"form": form, "datos": datos})
+
+
+def registro_empleador_cuenta(request):
+    """Paso 2: contacto y contraseña. Los datos oficiales salen de la sesión, no del formulario."""
+    datos = request.session.get("empleador_validado")
+    if not datos:
+        return redirect("cuentas:registro_empleador")
+    natural = datos["tipo"] == "natural"
+    form = EmpleadorCuentaForm(request.POST or None, persona_natural=natural,
+                               initial={"nombre": datos["nombre"]})
+    if request.method == "POST" and form.is_valid():
+        if Usuario.objects.filter(documento=datos["documento"], rol="empleador").exists():
+            request.session.pop("empleador_validado", None)
+            messages.info(request, "Ese documento ya tiene cuenta. Ingresa con tu contraseña.")
+            return redirect("cuentas:ingresar_empleador")
+        d = form.cleaned_data
+        contacto = datos["nombre"] if natural else d["contacto_nombre"]
+        partes = contacto.split(" ", 1)
+        ahora = timezone.now()
+        usuario = Usuario(rol="empleador", documento=datos["documento"], first_name=partes[0][:150],
+                          last_name=(partes[1] if len(partes) > 1 else "")[:150], email=d["email"] or None,
+                          whatsapp=d["whatsapp"], acepto_tratamiento_datos=ahora, identidad_verificada=ahora)
+        usuario.set_password(d["password1"])
+        usuario.save()
+        estado = f"{datos.get('estado', '')} / {datos.get('condicion', '')}".strip(" /")
+        empresa = Empresa.objects.create(
+            usuario=usuario, tipo_persona=datos["tipo"], nombre=d["nombre"] or datos["nombre"][:120],
+            razon_social=datos["nombre"][:200], ruc=datos["documento"] if not natural else "", rubro=d["rubro"],
+            contacto_nombre=contacto[:100], direccion=datos.get("direccion", "")[:160],
+            distrito=_ubigeo_a_distrito(datos.get("ubigeo")), estado_sunat=estado[:60], validada_en=ahora)
+        request.session.pop("empleador_validado", None)
+        login(request, usuario, backend=BACKEND)
+        registrar(usuario, "Creó cuenta de empleador", empresa,
+                  f"{empresa.get_tipo_persona_display()} validada con {'RENIEC' if natural else 'SUNAT'}")
+        messages.success(request, "¡Cuenta creada! Ya puedes publicar ofertas.")
+        return redirect("ofertas:panel_empleador")
+    return render(request, "cuentas/registro_empleador_cuenta.html", {"form": form, "datos": datos})
+
+
+def ingreso_dni(request):
+    """Ingreso con DNI – Postulante. Sin contraseña ni fecha de nacimiento.
+    - DNI ya registrado: entra directo.
+    - DNI nuevo: se consulta RENIEC; si no es válido, no entra; si es válido, confirma sus datos."""
+    if request.user.is_authenticated and request.user.es_joven:
+        return redirect("ofertas:lista")
+    form = IngresoDNIForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        dni = form.cleaned_data["dni"]
+        usuario = Usuario.objects.filter(documento=dni, rol="joven").first()
+        if usuario:
+            if not usuario.is_active:
+                form.add_error(None, "Esta cuenta está bloqueada. Escríbenos si crees que es un error.")
+                return render(request, "cuentas/ingreso_dni.html", {"form": form})
+            login(request, usuario, backend=BACKEND)
+            registrar(usuario, "Ingresó con DNI", usuario)
+            messages.success(request, f"¡Hola, {usuario.first_name}!")
+            siguiente = request.GET.get("next", "")
+            if siguiente and url_has_allowed_host_and_scheme(siguiente, {request.get_host()}, request.is_secure()):
+                return redirect(siguiente)
+            return redirect("ofertas:lista")
+        if identidad.limite_superado(request):
+            form.add_error(None, "Hiciste demasiadas consultas. Espera una hora e inténtalo de nuevo.")
+            return render(request, "cuentas/ingreso_dni.html", {"form": form})
+        try:
+            p = identidad.consultar_dni(dni)
+        except identidad.NoEncontrado:
+            form.add_error("dni", "Ese DNI no es válido según RENIEC. Revisa el número.")
+        except identidad.ErrorConsulta as e:
+            form.add_error(None, e.mensaje)
+        else:
+            request.session["dni_validado"] = {"dni": dni, "nombres": p.nombres, "apellidos": p.apellidos}
+            registrar(None, "Consultó DNI de postulante", f"DNI {dni}")
+            return redirect("cuentas:confirmar_dni")
+    return render(request, "cuentas/ingreso_dni.html", {"form": form})
+
+
+def confirmar_dni(request):
+    datos = request.session.get("dni_validado")
+    if not datos:
+        return redirect("cuentas:ingreso_dni")
+    if request.method == "POST" and request.POST.get("accion") == "otro":
+        request.session.pop("dni_validado", None)
+        return redirect("cuentas:ingreso_dni")
+    form = ConfirmarDNIForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if not Usuario.objects.filter(documento=datos["dni"], rol="joven").exists():
+            ahora = timezone.now()
+            usuario = Usuario(rol="joven", documento=datos["dni"], first_name=datos["nombres"][:150],
+                              last_name=datos["apellidos"][:150], whatsapp=form.cleaned_data["whatsapp"] or None,
+                              acepto_tratamiento_datos=ahora, identidad_verificada=ahora)
+            usuario.set_unusable_password()  # el postulante no usa contraseña
+            usuario.save()
+            PerfilJoven.objects.create(usuario=usuario, nombres=datos["nombres"][:80], apellidos=datos["apellidos"][:80])
+            registrar(usuario, "Ingresó por primera vez con DNI", usuario, "Identidad validada con RENIEC")
+        else:
+            usuario = Usuario.objects.get(documento=datos["dni"], rol="joven")
+        request.session.pop("dni_validado", None)
+        login(request, usuario, backend=BACKEND)
+        messages.success(request, f"¡Bienvenido, {usuario.first_name}! Completa tu perfil para postular.")
+        return redirect("ofertas:lista")
+    return render(request, "cuentas/confirmar_dni.html", {"form": form, "datos": datos})
+
+
+def registro(request):
+    """Registro alternativo de postulantes con correo o WhatsApp y contraseña."""
+    if request.user.is_authenticated:
+        return redirect("inicio")
+    if request.GET.get("rol") == "empleador":
+        return redirect("cuentas:registro_empleador")
+    form = RegistroForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         usuario = form.save()
-        login(request, usuario, backend="cuentas.backends.CorreoOWhatsappBackend")
+        login(request, usuario, backend=BACKEND)
         registrar(usuario, "Creó su cuenta", usuario, f"Rol: {usuario.get_rol_display()}")
-        if usuario.es_empleador:
-            messages.success(request, "¡Cuenta creada! Ahora registra los datos de tu negocio.")
-            return redirect("cuentas:empresa")
         messages.success(request, "¡Cuenta creada! Completa tu perfil para postular más rápido.")
         return redirect("cuentas:perfil")
     return render(request, "cuentas/registro.html", {"form": form})
@@ -39,6 +201,10 @@ def perfil(request):
         usuario=request.user, defaults={"nombres": request.user.first_name, "apellidos": request.user.last_name}
     )
     form = PerfilJovenForm(request.POST or None, instance=perfil)
+    if request.user.identidad_verificada:  # nombres validados con RENIEC: no se editan
+        for campo in ("nombres", "apellidos"):
+            form.fields[campo].disabled = True
+            form.fields[campo].help_text = "Dato validado con RENIEC."
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Perfil guardado.")
