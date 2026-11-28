@@ -3,7 +3,7 @@ from datetime import timedelta
 from django import forms
 from django.utils import timezone
 
-from .catalogos import JORNADAS, RUBROS, TIPOS_CONTRATO, TIPOS_EMPLEO
+from .catalogos import FUENTES, JORNADAS, RUBROS, TIPOS_CONTRATO, TIPOS_EMPLEO
 from .models import Departamento, Distrito, Oferta, Postulacion, Provincia, Reporte, TipoEmpleo
 
 
@@ -25,6 +25,33 @@ class UbigeoMixin:
             self.fields[nivel].widget.attrs["data-ubigeo"] = nivel
 
 MAX_DIAS_VIGENCIA = 60
+
+
+def configurar_ubigeo(form, distrito_inicial=None, requerido=True):
+    """Agrega a un ModelForm con campo 'distrito' las listas encadenadas de todo el Perú.
+    Sin valor previo, empieza vacío (no se asume ninguna región)."""
+    datos = form.data if form.is_bound else None
+    if datos is not None:
+        dep, prov = datos.get("departamento", ""), datos.get("provincia", "")
+    elif distrito_inicial is not None:
+        dep, prov = distrito_inicial.provincia.departamento_id, distrito_inicial.provincia_id
+    else:
+        dep, prov = "", ""
+    form.fields["departamento"] = forms.ChoiceField(label="Departamento o región", required=requerido)
+    form.fields["provincia"] = forms.ChoiceField(required=requerido)
+    form.initial["departamento"], form.initial["provincia"] = dep, prov
+    UbigeoMixin.preparar_ubigeo(form, dep, prov, requerido=True)
+    form.fields["distrito"] = forms.ModelChoiceField(
+        queryset=Distrito.objects.filter(provincia_id=prov) if prov else Distrito.objects.none(),
+        required=requerido, empty_label="Elige el distrito", label="Distrito",
+        widget=forms.Select(attrs={"data-ubigeo": "distrito"}))
+    if distrito_inicial is not None and datos is None:
+        form.initial["distrito"] = distrito_inicial.pk
+    orden = list(form.fields)
+    for campo in ("departamento", "provincia"):
+        orden.remove(campo)
+    i = orden.index("distrito")
+    form.order_fields(orden[:i] + ["departamento", "provincia"] + orden[i:])
 
 
 class FiltroForm(UbigeoMixin, forms.Form):
@@ -56,15 +83,12 @@ class FiltroForm(UbigeoMixin, forms.Form):
         return d
 
 
-class OfertaForm(UbigeoMixin, forms.ModelForm):
-    """Formulario del empleador."""
-
-    departamento = forms.ChoiceField(label="Región o departamento")
-    provincia = forms.ChoiceField()
+class OfertaForm(forms.ModelForm):
+    """Formulario del empleador. Ubicación: cualquier distrito del Perú."""
 
     class Meta:
         model = Oferta
-        fields = ["titulo", "rubro", "departamento", "provincia", "distrito", "zona", "tipo_contrato", "tipos_empleo",
+        fields = ["titulo", "rubro", "distrito", "referencia", "tipo_contrato", "tipos_empleo",
                   "jornada", "sueldo", "vacantes", "descripcion", "requisitos", "contacto_whatsapp", "fecha_vencimiento"]
         widgets = {
             "descripcion": forms.Textarea(attrs={"rows": 4}),
@@ -76,24 +100,14 @@ class OfertaForm(UbigeoMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial.setdefault("fecha_vencimiento", timezone.localdate() + timedelta(days=30))
-        # Ubicación: por defecto Puno; al editar, la de la oferta
-        distrito = self.instance.distrito if self.instance.pk and self.instance.distrito_id else None
-        dep = self.data.get("departamento") if self.data else (distrito.provincia.departamento_id if distrito else "21")
-        prov = self.data.get("provincia") if self.data else (distrito.provincia_id if distrito else "2101")
-        self.initial.setdefault("departamento", dep)
-        self.initial.setdefault("provincia", prov)
-        self.preparar_ubigeo(dep, prov, requerido=True)
-        self.fields["distrito"] = forms.ModelChoiceField(
-            queryset=Distrito.objects.filter(provincia_id=prov) if prov else Distrito.objects.none(),
-            empty_label="Elige el distrito", widget=forms.Select(attrs={"data-ubigeo": "distrito"}))
+        configurar_ubigeo(self, self.instance.distrito if self.instance.pk and self.instance.distrito_id else None)
         self.fields["tipos_empleo"].widget = forms.CheckboxSelectMultiple(attrs={"class": "casillas"})
         self.fields["tipos_empleo"].queryset = TipoEmpleo.objects.all()
         self.fields["tipos_empleo"].required = True
         self.fields["tipos_empleo"].help_text = "Marca todos los que correspondan."
         self.fields["rubro"].choices = [("", "Elige el rubro")] + RUBROS
         self.fields["jornada"].choices = [("", "Elige la jornada")] + JORNADAS
-        if "zona" in self.fields:
-            self.fields["zona"].choices = [("", "Sin indicar")] + list(self.fields["zona"].choices)[1:]
+
 
     def clean_fecha_vencimiento(self):
         fecha = self.cleaned_data["fecha_vencimiento"]
@@ -125,13 +139,29 @@ class OfertaExternaForm(OfertaForm):
     """Formulario del moderador para registrar ofertas vistas en Facebook, WhatsApp o avisos físicos."""
 
     class Meta(OfertaForm.Meta):
-        fields = ["fuente", "enlace_fuente", "nombre_empleador"] + OfertaForm.Meta.fields
+        fields = ["fuente", "fuente_detalle", "enlace_fuente", "fecha_publicacion_original",
+                  "nombre_empleador"] + OfertaForm.Meta.fields
+        widgets = {**OfertaForm.Meta.widgets,
+                   "fecha_publicacion_original": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["fuente"].choices = [c for c in self.fields["fuente"].choices if c[0] != "plataforma"]
         self.fields["nombre_empleador"].required = True
         self.fields["nombre_empleador"].label = "Empleador (como aparece en el aviso)"
+        self.fields["fuente"].choices = [("", "Elige el origen")] + [c for c in FUENTES if c[0] != "plataforma"]
+        self.fields["fuente"].initial = ""
+
+    def clean(self):
+        datos = super().clean()
+        fuente, enlace, detalle = datos.get("fuente"), datos.get("enlace_fuente"), datos.get("fuente_detalle")
+        if fuente in ("empleos_peru", "computrabajo", "bumeran", "indeed", "linkedin", "web") and not enlace:
+            self.add_error("enlace_fuente", "Para ofertas tomadas de una página web, pega el enlace de la publicación.")
+        if fuente in ("facebook", "whatsapp", "aviso_fisico", "convocatoria", "bolsa_univ") and not detalle:
+            self.add_error("fuente_detalle", "Indica el nombre del grupo, el lugar del aviso o la entidad.")
+        f = datos.get("fecha_publicacion_original")
+        if f and f > timezone.localdate():
+            self.add_error("fecha_publicacion_original", "La fecha no puede ser futura.")
+        return datos
 
 
 class PostulacionForm(forms.ModelForm):

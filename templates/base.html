@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Trabaja+: ofertas de empleo y prácticas en Puno, reunidas y revisadas en un solo lugar.">
+  <meta name="description" content="TRABAJA +: ofertas de empleo y prácticas de todo el Perú, reunidas y revisadas en un solo lugar.">
   <meta name="theme-color" content="#1d3a6e">
-  <title>{% block titulo %}TRABAJA + · Empleo en Puno{% endblock %}</title>
+  <title>{% block titulo %}TRABAJA + · Empleo en el Perú{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
@@ -15,9 +15,9 @@
     <a class="logo" href="{% url 'portada' %}" aria-label="TRABAJA +, ir a la portada">TRABAJA<span>+</span></a>
     <button class="menu-boton" aria-expanded="false" aria-controls="menu">Menú</button>
     <nav class="menu" id="menu" aria-label="Menú principal">
-      <a href="{% url 'inicio' %}">Inicio</a>
-      <a href="{% url 'ofertas:lista' %}">Ofertas</a>
+      <a href="{% url 'portada' %}">Inicio</a>
       {% if user.is_authenticated %}
+        {% if user.es_joven or user.es_empleador or user.es_moderador %}<a href="{% url 'ofertas:lista' %}">Ofertas</a>{% endif %}
         {% if user.es_joven %}
           <a href="{% url 'ofertas:mis_postulaciones' %}">Mis postulaciones</a>
           <a href="{% url 'cuentas:perfil' %}">Mi perfil</a>

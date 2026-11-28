@@ -6,7 +6,7 @@
   <a class="boton secundario" href="{% url 'cuentas:cv' %}">Ver y descargar mi CV</a>
 </div>
 {% if not perfil.completo %}
-  <div class="aviso">Para postular necesitas completar al menos <b>formación</b>, <b>habilidades</b> y <b>zona</b>.</div>
+  <div class="aviso">Para postular necesitas completar al menos <b>formación</b>, <b>habilidades</b> y el <b>distrito donde vives</b>.</div>
 {% endif %}
 <form method="post" class="tarjeta">{% csrf_token %}
   {% include "_form.html" %}

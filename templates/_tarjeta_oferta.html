@@ -8,7 +8,7 @@
     {% for t in o.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
     {% if o.es_practica %}<span class="etiqueta practica">{{ o.get_tipo_contrato_display }}</span>{% endif %}
     {% if o.verificada %}<span class="etiqueta verificada">✓ Empleador verificado</span>
-    {% elif o.fuente != "plataforma" %}<span class="etiqueta externa">Fuente: {{ o.get_fuente_display }}</span>{% endif %}
+    {% elif o.fuente != "plataforma" %}<span class="etiqueta externa">Vía {{ o.get_fuente_display }}</span>{% endif %}
     {% if o.es_ejemplo %}<span class="etiqueta ejemplo">Ejemplo</span>{% endif %}
   </div>
   {% if o.sueldo %}<div class="sueldo">{{ o.sueldo }}</div>{% endif %}

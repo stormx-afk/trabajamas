@@ -263,3 +263,7 @@ div#id_tipos_empleo input { width: 17px; height: 17px; }
   form.filtros .cuerpo-filtros { display: none; }
   form.filtros.abierto .cuerpo-filtros { display: block; }
 }
+
+.origen { margin-top: 22px; }
+.origen h2 { font-size: 1rem; margin-bottom: 8px; }
+.origen .datos-oficiales dt { width: auto; }

@@ -10,7 +10,7 @@
     <div class="acciones" style="justify-content:space-between">
       <div>
         <h3 style="margin:0"><a href="{{ o.get_absolute_url }}">{{ o.titulo }}</a></h3>
-        <div style="color:var(--suave);font-size:.9rem">{{ o.empleador }} · {{ o.get_zona_display }} · {{ o.get_tipo_contrato_display }} · {{ o.sueldo|default:"sin sueldo indicado" }}</div>
+        <div style="color:var(--suave);font-size:.9rem">{{ o.empleador }} · {{ o.lugar }} · {{ o.get_tipo_contrato_display }} · {{ o.sueldo|default:"sin sueldo indicado" }}</div>
       </div>
       {% if o.verificada %}<span class="etiqueta verificada">✓ Empresa verificada</span>{% else %}<span class="etiqueta externa">Empresa sin verificar</span>{% endif %}
     </div>
@@ -39,7 +39,7 @@
         {% if e.validada_en %}<span class="etiqueta verificada">Datos validados con {% if e.tipo_persona == "empresa" %}SUNAT{% else %}RENIEC{% endif %}</span>{% if e.estado_sunat %} <small>{{ e.estado_sunat }}</small>{% endif %}{% endif %}</td>
       <td>{{ e.ruc|default:e.usuario.documento|default:"—" }}</td>
       <td>{{ e.contacto_nombre }}<div style="font-size:.82rem">{{ e.usuario.whatsapp|default:"" }} {{ e.usuario.email|default:"" }}</div></td>
-      <td>{{ e.get_zona_display }}</td>
+      <td>{{ e.distrito|default:e.get_zona_display|default:"—" }}</td>
       <td class="acciones">
         <form method="post" action="{% url 'gestion:verificar_empresa' e.pk %}">{% csrf_token %}<button class="boton verde chico">Verificar</button></form>
         <form method="post" action="{% url 'gestion:bloquear_usuario' e.usuario_id %}" data-confirmar="¿Bloquear esta cuenta? Sus ofertas se cerrarán.">{% csrf_token %}<button class="boton peligro chico">Bloquear</button></form>

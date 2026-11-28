@@ -9,7 +9,7 @@
     <div class="acciones" style="justify-content:space-between">
       <div>
         <h3 style="margin:0">{{ pf.nombres }} {{ pf.apellidos }}</h3>
-        <div style="color:var(--suave);font-size:.9rem">{{ pf.get_zona_display }}{% if pf.mostrar_edad and pf.edad %} · {{ pf.edad }} años{% endif %} · postuló el {{ p.creada|date:"d/m/Y" }}</div>
+        <div style="color:var(--suave);font-size:.9rem">{{ pf.lugar|default:"Lugar no indicado" }}{% if pf.mostrar_edad and pf.edad %} · {{ pf.edad }} años{% endif %} · postuló el {{ p.creada|date:"d/m/Y" }}</div>
       </div>
       <span class="estado estado-{{ p.estado }}">{{ p.get_estado_display }}</span>
     </div>

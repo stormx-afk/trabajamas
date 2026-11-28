@@ -3,7 +3,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from ofertas.catalogos import RUBROS, ZONAS
+from ofertas.catalogos import RUBROS
 from .models import Empresa, PerfilJoven, Usuario, validar_dni, validar_ruc, validar_whatsapp
 
 
@@ -68,9 +68,15 @@ class RegistroForm(forms.Form):
 
 
 class PerfilJovenForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from ofertas.forms import configurar_ubigeo
+        configurar_ubigeo(self, self.instance.distrito if self.instance.distrito_id else None, requerido=False)
+        self.fields["distrito"].label = "Distrito donde vives"
+
     class Meta:
         model = PerfilJoven
-        fields = ["nombres", "apellidos", "fecha_nacimiento", "zona", "sobre_mi", "formacion", "experiencia",
+        fields = ["nombres", "apellidos", "fecha_nacimiento", "distrito", "sobre_mi", "formacion", "experiencia",
                   "habilidades", "mostrar_whatsapp", "mostrar_correo", "mostrar_edad"]
         widgets = {
             "fecha_nacimiento": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
@@ -82,9 +88,15 @@ class PerfilJovenForm(forms.ModelForm):
 
 
 class EmpresaForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from ofertas.forms import configurar_ubigeo
+        configurar_ubigeo(self, self.instance.distrito if self.instance.pk and self.instance.distrito_id else None,
+                          requerido=False)
+
     class Meta:
         model = Empresa
-        fields = ["nombre", "ruc", "rubro", "zona", "direccion", "contacto_nombre"]
+        fields = ["nombre", "ruc", "rubro", "distrito", "direccion", "contacto_nombre"]
 
 
 ACEPTO_LABEL = "Acepto los términos de uso y autorizo el tratamiento de mis datos personales según la Ley N.° 29733."

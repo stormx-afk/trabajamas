@@ -129,6 +129,36 @@ OFERTAS_OTRAS_ZONAS = [
      "040101", "S/ 3,000 mensual", "Atención en hospitalización por turnos rotativos.", "Licenciado(a) en Enfermería, colegiado(a) y habilitado(a)."),
 ]
 
+# Ofertas de ejemplo en otras regiones del país (alcance nacional)
+OFERTAS_NACIONALES = [
+    ("Asesor(a) de ventas en tienda", "Tienda Moda Centro", "comercio", "tarde", ["medio_tiempo"], "150101",
+     "S/ 1,200 mensual", "Atención al cliente y caja en tienda del Cercado de Lima.", "Secundaria completa."),
+    ("Analista de soporte TI", "Servicios Digitales Pacífico", "tecnologia", "diurna", ["tiempo_completo", "tecnico"], "150122",
+     "S/ 2,800 mensual", "Soporte a usuarios y mantenimiento de equipos.", "Técnico o estudiante de Computación e Informática."),
+    ("Operario(a) de almacén", "Logística Portuaria del Callao", "transporte", "nocturna", ["tiempo_completo", "temporal"], "070101",
+     "S/ 1,500 mensual", "Carga, descarga y control de inventario.", "Mayor de 18 años, disponibilidad para turno noche."),
+    ("Guía de turismo bilingüe", "Andes Travel Cusco", "gastronomia", "manana", ["temporal", "profesional"], "080101",
+     "S/ 120 por día", "Guiado en el centro histórico y Valle Sagrado.", "Licenciado(a) en Turismo, inglés avanzado."),
+    ("Docente de primaria", "Colegio Particular Santa Rosa", "educacion", "manana", ["por_contrato", "profesional"], "130101",
+     "S/ 2,200 mensual", "Docencia en 3.er grado de primaria.", "Título en Educación Primaria."),
+    ("Técnico(a) agrícola para campo", "Agroexportadora del Norte", "agricultura", "manana", ["temporal", "tecnico"], "200101",
+     "S/ 1,700 mensual", "Supervisión de cosecha de mango y uva.", "Técnico agropecuario."),
+    ("Asistente legal", "Estudio Jurídico Mantaro", "derecho", "diurna", ["tiempo_completo", "permanente"], "120101",
+     "S/ 1,600 mensual", "Seguimiento de expedientes y atención a clientes.", "Bachiller o estudiante de últimos ciclos de Derecho."),
+]
+
+# Origen realista de las ofertas recopiladas (nombres de grupos y lugares ficticios)
+ORIGENES = {
+    "Vendedora para tienda de abarrotes": ("aviso_fisico", "Aviso pegado en la puerta de la tienda, Jr. Deza", 3),
+    "Ayudante de mecánica": ("aviso_fisico", "Cartel en el taller, Av. Circunvalación", 2),
+    "Cajero para pollería": ("facebook", "Grupo «Empleos y chambas Puno – Juliaca»", 4),
+    "Encuestadores (proyecto de 2 semanas)": ("whatsapp", "Grupo «Bolsa de trabajo estudiantes Juliaca»", 1),
+    "Diseñador gráfico freelance": ("facebook", "Página «Emprendedores del Altiplano»", 5),
+    "Ayudante de construcción": ("aviso_fisico", "Cartel en la obra, Jayllihuaya", 2),
+    "Atención al cliente para tienda de celulares": ("web", "Página web del negocio", 6),
+    "Gana S/ 3,000 desde casa": ("facebook", "Página sin datos del empleador", 1),
+}
+
 DNI_JOVENES = ["70000001", "70000002", "70000003", "70000004"]  # mismo orden que JOVENES
 DNI_PERSONA_NATURAL = "40000005"  # Panadería Doña Sabina (sin RUC)
 
@@ -157,6 +187,21 @@ class Command(BaseCommand):
                               revisado_por=mod, fecha_revision=timezone.now(), contacto_whatsapp=f"95110040{i}"))
             if creada:
                 o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        for i, (titulo, empleador, rubro, jornada, tipos, distrito, sueldo, desc, req) in enumerate(OFERTAS_NACIONALES):
+            o, creada = Oferta.objects.get_or_create(
+                titulo=titulo, es_ejemplo=True,
+                defaults=dict(nombre_empleador=empleador, rubro=rubro, jornada=jornada, distrito_id=distrito,
+                              sueldo=sueldo, descripcion=desc, requisitos=req, fuente="web",
+                              fuente_detalle="Página web del empleador", estado="publicada",
+                              fecha_publicacion_original=hoy - timedelta(days=2 + i),
+                              fecha_vencimiento=hoy + timedelta(days=12 + i * 3), creado_por=mod,
+                              revisado_por=mod, fecha_revision=timezone.now(), contacto_whatsapp=f"95110050{i}"))
+            if creada:
+                o.tipos_empleo.set(TipoEmpleo.objects.filter(codigo__in=tipos))
+        for titulo, (fuente, detalle, dias) in ORIGENES.items():
+            Oferta.objects.filter(titulo=titulo, es_ejemplo=True, fuente_detalle="").update(
+                fuente=fuente, fuente_detalle=detalle, fecha_publicacion_original=hoy - timedelta(days=dias))
+        Oferta.objects.filter(es_ejemplo=True, fuente="web", fuente_detalle="").update(fuente_detalle="Página web del empleador")
         from cuentas.models import Empresa as E
         for e in E.objects.filter(usuario__username__endswith="@demo.trabajamas"):
             e.rubro = RUBROS_ANTERIORES.get(e.rubro, e.rubro)

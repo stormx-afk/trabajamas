@@ -75,9 +75,25 @@ JORNADAS_ANTERIORES = {
 }
 
 FUENTES = [
-    ("plataforma", "Publicada en Trabaja+"),
-    ("facebook", "Grupo de Facebook"),
+    ("plataforma", "Publicada directamente en TRABAJA +"),
+    ("empleos_peru", "Empleos Perú (Ministerio de Trabajo)"),
+    ("convocatoria", "Convocatoria de entidad pública (CAS u otra)"),
+    ("computrabajo", "Computrabajo"),
+    ("bumeran", "Bumeran"),
+    ("indeed", "Indeed"),
+    ("linkedin", "LinkedIn"),
+    ("bolsa_univ", "Bolsa de trabajo de universidad o instituto"),
+    ("facebook", "Grupo o página de Facebook"),
     ("whatsapp", "Grupo de WhatsApp"),
-    ("aviso_fisico", "Aviso físico (frente a la riel u otro)"),
+    ("aviso_fisico", "Aviso físico (paradero, mercado, local)"),
     ("web", "Otra página web"),
 ]
+
+# Qué se pide en "detalle de la fuente" según el tipo, para que el moderador lo complete bien
+AYUDA_FUENTE = {
+    "facebook": "Nombre del grupo o página",
+    "whatsapp": "Nombre del grupo",
+    "aviso_fisico": "Lugar exacto del aviso",
+    "convocatoria": "Entidad y código de la convocatoria",
+    "bolsa_univ": "Universidad o instituto",
+}

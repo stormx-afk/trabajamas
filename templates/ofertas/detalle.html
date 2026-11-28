@@ -7,7 +7,7 @@
     <h1 style="margin-bottom:4px">{{ oferta.titulo }}</h1>
     <div class="empleador" style="color:var(--suave);margin-bottom:10px">{{ oferta.empleador }}</div>
     <div class="datos" style="margin-bottom:14px">
-      <span class="etiqueta lugar">📍 {{ oferta.lugar }}{% if oferta.zona %} · {{ oferta.get_zona_display }}{% endif %}</span>
+      <span class="etiqueta lugar">📍 {{ oferta.lugar }}</span>
       <span class="etiqueta">{{ oferta.get_rubro_display }}</span>
       <span class="etiqueta">{{ oferta.get_jornada_display }}</span>
       {% for t in oferta.tipos_empleo.all %}<span class="etiqueta tipo">{{ t }}</span>{% endfor %}
@@ -18,12 +18,30 @@
     {% if not oferta.vigente %}<div class="aviso">Estado: <span class="estado estado-{{ oferta.estado }}">{{ oferta.get_estado_display }}</span>{% if oferta.motivo_rechazo %} — {{ oferta.motivo_rechazo }}{% endif %}</div>{% endif %}
     {% if oferta.sueldo %}<p class="sueldo" style="font-size:1.15rem">{{ oferta.sueldo }}</p>{% endif %}
     <p><b>Vacantes:</b> {{ oferta.vacantes }} · <b>Vence:</b> {{ oferta.fecha_vencimiento|date:"d/m/Y" }}</p>
+    {% if oferta.referencia %}<p><b>Dirección o referencia:</b> {{ oferta.referencia }}</p>{% endif %}
     <h2>Descripción</h2>
     <p>{{ oferta.descripcion|linebreaksbr }}</p>
     {% if oferta.requisitos %}<h2>Requisitos</h2><p>{{ oferta.requisitos|linebreaksbr }}</p>{% endif %}
-    {% if oferta.fuente != "plataforma" %}
-      <div class="aviso">Esta oferta se tomó de: <b>{{ oferta.get_fuente_display }}</b>{% if oferta.enlace_fuente %} (<a href="{{ oferta.enlace_fuente }}" rel="noopener nofollow" target="_blank">ver publicación original</a>){% endif %}. Un moderador la revisó, pero confirma los datos con el empleador.</div>
-    {% endif %}
+    <section class="origen" aria-labelledby="titulo-origen">
+      <h2 id="titulo-origen">Origen de la oferta</h2>
+      <dl class="datos-oficiales">
+        {% if oferta.fuente == "plataforma" %}
+          <div><dt>Publicada por</dt><dd>{{ oferta.empleador }}, directamente en TRABAJA +</dd></div>
+          {% if oferta.empresa.validada_en %}
+          <div><dt>Empleador</dt><dd>{% if oferta.empresa.tipo_persona == "empresa" %}RUC {{ oferta.empresa.ruc }} validado con SUNAT{% else %}DNI validado con RENIEC{% endif %}{% if oferta.empresa.estado_sunat %} ({{ oferta.empresa.estado_sunat }}){% endif %}</dd></div>
+          {% endif %}
+          <div><dt>Publicada el</dt><dd>{{ oferta.creada|date:"d/m/Y" }}</dd></div>
+        {% else %}
+          <div><dt>Tomada de</dt><dd>{{ oferta.get_fuente_display }}{% if oferta.fuente_detalle %} — {{ oferta.fuente_detalle }}{% endif %}</dd></div>
+          {% if oferta.fecha_publicacion_original %}<div><dt>Publicada allí el</dt><dd>{{ oferta.fecha_publicacion_original|date:"d/m/Y" }}</dd></div>{% endif %}
+          {% if oferta.enlace_fuente %}<div><dt>Publicación original</dt><dd><a href="{{ oferta.enlace_fuente }}" rel="noopener nofollow" target="_blank">Ver en {{ oferta.get_fuente_display }} ↗</a></dd></div>{% endif %}
+        {% endif %}
+        {% if oferta.fecha_revision %}<div><dt>Revisada por moderador</dt><dd>{{ oferta.fecha_revision|date:"d/m/Y" }}</dd></div>{% endif %}
+      </dl>
+      {% if oferta.fuente != "plataforma" %}
+        <p class="fuente-dato">El empleador no publicó esta oferta en TRABAJA +: la recopiló un moderador. Antes de postular, confirma los datos directamente con el empleador.</p>
+      {% endif %}
+    </section>
     {% if oferta.es_practica %}<p style="font-size:.88rem;color:var(--suave)">Las prácticas se rigen por la Ley N.° 28518 de Modalidades Formativas Laborales: incluyen subvención económica y convenio.</p>{% endif %}
   </article>
 

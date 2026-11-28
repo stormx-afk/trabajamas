@@ -73,7 +73,9 @@ class PerfilJoven(models.Model):
     nombres = models.CharField(max_length=80)
     apellidos = models.CharField(max_length=80)
     fecha_nacimiento = models.DateField(null=True, blank=True)
-    zona = models.CharField("zona donde vives", max_length=20, choices=ZONAS, blank=True)
+    zona = models.CharField("zona (versión 1)", max_length=20, choices=ZONAS, blank=True)
+    distrito = models.ForeignKey("ofertas.Distrito", null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="+", verbose_name="distrito donde vives")
     sobre_mi = models.TextField("sobre mí", blank=True, max_length=600)
     formacion = models.TextField("formación", blank=True, help_text="Una línea por estudio. Ej.: Administración – UNA Puno (VI semestre)")
     experiencia = models.TextField(blank=True, help_text="Una línea por trabajo. Ej.: Vendedor – Tienda X (2025, 6 meses)")
@@ -102,8 +104,15 @@ class PerfilJoven(models.Model):
 
     @property
     def completo(self):
-        """Indicador 1: perfil completo = tiene formación, habilidades y zona."""
-        return bool(self.formacion.strip() and self.habilidades.strip() and self.zona)
+        """Indicador 1: perfil completo = tiene formación, habilidades y lugar donde vive."""
+        return bool(self.formacion.strip() and self.habilidades.strip() and (self.distrito_id or self.zona))
+
+    @property
+    def lugar(self):
+        if self.distrito_id:
+            d = self.distrito
+            return f"{d}, {d.provincia} – {d.provincia.departamento}"
+        return f"{self.get_zona_display()}, Puno" if self.zona else ""
 
     def lineas(self, campo):
         return [l.strip() for l in getattr(self, campo).splitlines() if l.strip()]

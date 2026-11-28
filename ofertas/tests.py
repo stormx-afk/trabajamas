@@ -471,3 +471,77 @@ class ProveedorDecolectaTest(TestCase):
                     identidad.Decolecta("tok").dni("71234567")
         with self.assertRaises(identidad.ServicioNoConfigurado):
             identidad.Decolecta("")
+
+
+class AlcanceNacionalTest(TestCase):
+    def test_portada_habla_del_peru(self):
+        r = self.client.get("/")
+        self.assertContains(r, "plataforma de empleo del Perú")
+        self.assertNotContains(r, "plataforma de empleo de Puno")
+
+    def test_menu_inicio_va_a_portada_y_ofertas_solo_con_sesion(self):
+        r = self.client.get(reverse("ofertas:lista"))
+        self.assertContains(r, f'<a href="{reverse("portada")}">Inicio</a>', html=True)
+        self.assertNotContains(r, f'<a href="{reverse("ofertas:lista")}">Ofertas</a>', html=True)
+        self.client.force_login(crear_joven())
+        r = self.client.get("/")
+        self.assertContains(r, f'<a href="{reverse("ofertas:lista")}">Ofertas</a>', html=True)
+
+    def test_formulario_de_oferta_sin_region_por_defecto_y_con_todo_el_peru(self):
+        e = crear_empresa()
+        self.client.force_login(e.usuario)
+        r = self.client.get(reverse("ofertas:publicar"))
+        f = r.context["form"]
+        self.assertEqual(f.initial.get("departamento"), "")
+        self.assertEqual(len(f.fields["departamento"].choices), 26)  # 25 regiones + opción vacía
+        self.assertNotIn("zona", f.fields)
+        self.assertIn("referencia", f.fields)
+        datos = {"titulo": "Cocinero", "rubro": "gastronomia", "departamento": "08", "provincia": "0801",
+                 "distrito": "080101", "referencia": "Calle Plateros 300", "tipo_contrato": "empleo",
+                 "tipos_empleo": ["tiempo_completo"], "jornada": "diurna", "vacantes": 1, "descripcion": "Cocina",
+                 "fecha_vencimiento": (timezone.localdate() + timedelta(days=10)).isoformat()}
+        self.client.post(reverse("ofertas:publicar"), datos)
+        o = Oferta.objects.get(titulo="Cocinero")
+        self.assertEqual((o.distrito_id, o.referencia), ("080101", "Calle Plateros 300"))
+        self.assertEqual(o.lugar, "Cusco – Cusco")
+
+    def test_distrito_de_otra_provincia_no_se_acepta(self):
+        e = crear_empresa()
+        self.client.force_login(e.usuario)
+        r = self.client.post(reverse("ofertas:publicar"), {
+            "titulo": "X", "rubro": "otros", "departamento": "08", "provincia": "0801", "distrito": "210101",
+            "tipo_contrato": "empleo", "tipos_empleo": ["temporal"], "jornada": "diurna", "vacantes": 1,
+            "descripcion": "x", "fecha_vencimiento": (timezone.localdate() + timedelta(days=5)).isoformat()})
+        self.assertFalse(Oferta.objects.filter(titulo="X").exists())
+        self.assertIn("distrito", r.context["form"].errors)
+
+    def test_origen_de_oferta_externa(self):
+        mod = crear_moderador()
+        self.client.force_login(mod)
+        base = {"nombre_empleador": "Restaurante El Sol", "titulo": "Mozo", "rubro": "gastronomia",
+                "departamento": "15", "provincia": "1501", "distrito": "150101", "tipo_contrato": "empleo",
+                "tipos_empleo": ["medio_tiempo"], "jornada": "tarde", "vacantes": 1, "descripcion": "Atención",
+                "fecha_vencimiento": (timezone.localdate() + timedelta(days=10)).isoformat()}
+        r = self.client.post(reverse("gestion:registrar_externa"), {**base, "fuente": "computrabajo"})
+        self.assertContains(r, "pega el enlace")
+        r = self.client.post(reverse("gestion:registrar_externa"), {**base, "fuente": "facebook"})
+        self.assertContains(r, "nombre del grupo")
+        self.client.post(reverse("gestion:registrar_externa"), {
+            **base, "fuente": "facebook", "fuente_detalle": "Grupo Empleos Lima Centro",
+            "fecha_publicacion_original": (timezone.localdate() - timedelta(days=2)).isoformat()})
+        o = Oferta.objects.get(titulo="Mozo")
+        r = self.client.get(o.get_absolute_url())
+        self.assertContains(r, "Origen de la oferta")
+        self.assertContains(r, "Grupo Empleos Lima Centro")
+        self.assertContains(r, "Revisada por moderador")
+
+    def test_perfil_con_distrito_de_cualquier_region(self):
+        j = crear_joven(completo=False)
+        self.client.force_login(j)
+        self.client.post(reverse("cuentas:perfil"), {
+            "nombres": "Ana", "apellidos": "Pari", "departamento": "13", "provincia": "1301", "distrito": "130101",
+            "formacion": "Contabilidad", "habilidades": "Excel", "mostrar_whatsapp": "on"})
+        j.perfil.refresh_from_db()
+        self.assertEqual(j.perfil.distrito_id, "130101")
+        self.assertTrue(j.perfil.completo)
+        self.assertIn("Trujillo", j.perfil.lugar)

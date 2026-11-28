@@ -4,8 +4,10 @@
 <h1>Registrar oferta externa</h1>
 {% include "gestion/_submenu.html" %}
 <div class="formulario-angosto" style="max-width:680px">
-  <div class="aviso">Usa este formulario para pasar a Trabaja+ las ofertas vistas en grupos de Facebook, WhatsApp, otras webs o en los avisos
-    físicos (por ejemplo, frente a la riel). Antes de registrarla, confirma con el empleador que la oferta sigue vigente y que acepta que se publique.</div>
+  <div class="aviso">Usa este formulario para pasar a TRABAJA + las ofertas publicadas en otros lugares del Perú:
+    portales de empleo (Empleos Perú, Computrabajo, Bumeran…), convocatorias CAS de entidades públicas, grupos de Facebook o
+    WhatsApp y avisos físicos. Indica siempre el origen exacto y, si existe, el enlace. Antes de registrarla, confirma con el
+    empleador que la oferta sigue vigente.</div>
   <form method="post" class="tarjeta" novalidate>{% csrf_token %}
     {% include "_form.html" %}
     <button class="boton ancho" type="submit">Registrar y publicar</button>

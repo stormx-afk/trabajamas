@@ -91,8 +91,10 @@ class Oferta(models.Model):
     rubro = models.CharField(max_length=20, choices=RUBROS)
     distrito = models.ForeignKey(Distrito, null=True, blank=True, on_delete=models.PROTECT, related_name="ofertas",
                                  help_text="Ubicación del puesto (departamento, provincia y distrito).")
-    zona = models.CharField("zona o referencia", max_length=20, choices=ZONAS, blank=True,
-                            help_text="Opcional: barrio de la ciudad de Puno.")
+    zona = models.CharField("zona (versión 1)", max_length=20, choices=ZONAS, blank=True,
+                            help_text="Campo antiguo de barrios de Puno; se mantiene solo para datos anteriores.")
+    referencia = models.CharField("dirección o referencia", max_length=160, blank=True,
+                                  help_text="Opcional. Ej.: Av. Grau 450, cerca del mercado central.")
     tipo_contrato = models.CharField("modalidad", max_length=15, choices=TIPOS_CONTRATO, default="empleo")
     tipos_empleo = models.ManyToManyField(TipoEmpleo, blank=True, related_name="ofertas", verbose_name="tipo de empleo")
     jornada = models.CharField("jornada laboral", max_length=10, choices=JORNADAS)
@@ -101,8 +103,12 @@ class Oferta(models.Model):
     descripcion = models.TextField("descripción del trabajo")
     requisitos = models.TextField(blank=True)
     contacto_whatsapp = models.CharField("WhatsApp de contacto", max_length=9, blank=True, validators=[validar_whatsapp])
-    fuente = models.CharField(max_length=15, choices=FUENTES, default="plataforma")
-    enlace_fuente = models.URLField("enlace de origen", blank=True)
+    fuente = models.CharField("origen de la oferta", max_length=15, choices=FUENTES, default="plataforma")
+    fuente_detalle = models.CharField(
+        "detalle del origen", max_length=150, blank=True,
+        help_text="Nombre del grupo o página, lugar del aviso, entidad y código de convocatoria, etc.")
+    enlace_fuente = models.URLField("enlace de la publicación original", blank=True)
+    fecha_publicacion_original = models.DateField("publicada originalmente el", null=True, blank=True)
     fecha_vencimiento = models.DateField("vence el")
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.REVISION)
     motivo_rechazo = models.CharField(max_length=200, blank=True)

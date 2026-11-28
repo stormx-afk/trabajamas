@@ -11,7 +11,7 @@
   <div class="contacto">
     {% if es_propio or perfil.mostrar_whatsapp %}{% if u.whatsapp %}WhatsApp: {{ u.whatsapp }} · {% endif %}{% endif %}
     {% if es_propio or perfil.mostrar_correo %}{% if u.email %}{{ u.email }} · {% endif %}{% endif %}
-    {% if perfil.zona %}{{ perfil.get_zona_display }}, Puno{% endif %}
+    {{ perfil.lugar }}
     {% if perfil.edad and perfil.mostrar_edad or perfil.edad and es_propio %} · {{ perfil.edad }} años{% endif %}
   </div>
   {% if perfil.sobre_mi %}<h2>Perfil</h2><p>{{ perfil.sobre_mi|linebreaksbr }}</p>{% endif %}
