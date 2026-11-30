@@ -734,3 +734,11 @@ h1 { font-family: var(--serif); font-weight: 600; letter-spacing: .005em; }
 .eslogan { font-family: var(--marca); font-style: normal; font-weight: 400; letter-spacing: .01em;
   font-size: clamp(1.15rem, 2vw, 1.5rem); color: var(--acento); line-height: 1.25; margin: 2px 0 26px; padding-bottom: 12px; }
 @media (max-width: 860px) { .eslogan { font-size: 1.2rem; margin-bottom: 22px; } }
+
+/* Ver u ocultar contraseña */
+.caja-clave { position: relative; display: block; }
+.caja-clave input { padding-right: 46px; }
+.ver-clave { background: none; border: 0; padding: 6px; margin: 0; cursor: pointer; color: var(--suave);
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex: none; }
+.ver-clave:hover { color: var(--azul); }
+.caja-clave .ver-clave { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }

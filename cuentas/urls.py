@@ -4,6 +4,7 @@ from django.urls import reverse_lazy
 from django.urls import path
 
 from . import views
+from .forms import NuevaClaveForm
 
 app_name = "cuentas"
 urlpatterns = [
@@ -20,7 +21,7 @@ urlpatterns = [
         template_name="cuentas/clave_cambiada.html"), name="clave_cambiada"),
     path("empleador/recuperar/", views.recuperar_contrasena, name="recuperar"),
     path("empleador/restablecer/<uidb64>/<token>/", auth_views.PasswordResetConfirmView.as_view(
-        template_name="cuentas/restablecer.html", success_url=reverse_lazy("cuentas:restablecida")), name="restablecer"),
+        form_class=NuevaClaveForm, template_name="cuentas/restablecer.html", success_url=reverse_lazy("cuentas:restablecida")), name="restablecer"),
     path("empleador/restablecida/", auth_views.PasswordResetCompleteView.as_view(
         template_name="cuentas/restablecida.html"), name="restablecida"),
     path("empleador/registro/cuenta/", views.registro_empleador_cuenta, name="registro_empleador_cuenta"),

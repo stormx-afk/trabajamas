@@ -13,6 +13,7 @@ from gestion.models import RegistroAuditoria
 from ofertas.models import Oferta, Postulacion
 
 CLAVE = "ClaveSegura2026"
+CLAVE_EMP = "pun026"  # contraseña sencilla de empleador: hasta 6 caracteres
 
 
 def crear_joven(completo=True, **kw):
@@ -358,7 +359,7 @@ class PortadaYAccesosTest(TestCase):
     def cuenta(self, **kw):
         d = {"rubro": "gastronomia", "contacto_nombre": "Pedro Mamani", "whatsapp": "999888777", "email": "pedro@hotel.pe",
              "usuario": "hotel.test",
-             "password1": CLAVE, "password2": CLAVE, "acepto": "on"}
+             "password1": CLAVE_EMP, "password2": CLAVE_EMP, "acepto": "on"}
         d.update(kw)
         return d
 
@@ -373,7 +374,7 @@ class PortadaYAccesosTest(TestCase):
         self.assertEqual((e.razon_social, e.nombre, e.distrito_id), ("HOTEL TEST S.A.C.", "HOTEL TEST S.A.C.", "210101"))
         self.assertIsNotNone(e.validada_en)
         self.client.logout()
-        r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": "20512345678", "password": CLAVE})
+        r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": "20512345678", "password": CLAVE_EMP})
         self.assertRedirects(r, reverse("ofertas:panel_empleador"))
 
     @mock.patch("cuentas.identidad.consultar_ruc")
@@ -592,9 +593,9 @@ class MejorasV5Test(TestCase):
         enlace = [l for l in mail.outbox[0].body.split() if "/restablecer/" in l][0]
         ruta = enlace.split("testserver")[1]
         r = self.client.get(ruta, follow=True)
-        r = self.client.post(r.redirect_chain[-1][0], {"new_password1": "OtraClave#2026", "new_password2": "OtraClave#2026"})
+        r = self.client.post(r.redirect_chain[-1][0], {"new_password1": "nueva1", "new_password2": "nueva1"})
         self.assertRedirects(r, reverse("cuentas:restablecida"))
-        self.assertTrue(self.client.login(username="20512345678", password="OtraClave#2026"))
+        self.assertTrue(self.client.login(username="20512345678", password="nueva1"))
 
     def test_sin_correo_activo_indica_pedir_clave_temporal(self):
         r = self.client.post(reverse("cuentas:recuperar"), {"dato": "negocio@test.pe"})
@@ -1401,3 +1402,71 @@ class UbicacionSoloRegionProvinciaDistritoTest(TestCase):
         self.assertContains(r, "Empleos por región")
         self.assertContains(r, "?departamento=21")
         self.assertNotContains(r, "?ciudad=")
+
+
+
+class ClaveEmpleadorSencillaTest(TestCase):
+    """La contraseña del empleador es libre: de 4 a 6 letras, números o ambos, y con ella se ingresa sin problemas."""
+
+    def cuenta(self, clave, usuario="hotel.clave", correo="clave@hotel.pe", repetir=None):
+        return {"rubro": "gastronomia", "contacto_nombre": "Pedro Mamani", "whatsapp": "", "email": correo,
+                "usuario": usuario, "password1": clave, "password2": clave if repetir is None else repetir,
+                "acepto": "on"}
+
+    def registrar(self, clave, **kw):
+        with mock.patch("cuentas.identidad.consultar_ruc", return_value=EMPRESA_SUNAT):
+            self.client.post(reverse("cuentas:registro_empleador"), {"documento": "20512345678"})
+            return self.client.post(reverse("cuentas:registro_empleador_cuenta"), self.cuenta(clave, **kw))
+
+    def test_acepta_letras_numeros_o_ambos_y_luego_ingresa(self):
+        for n, clave in enumerate(["abcd", "1234", "123456", "ab12c3", "Puno26", "qwerty"]):
+            with self.subTest(clave=clave):
+                Usuario.objects.filter(documento="20512345678").delete()
+                self.client.logout()
+                r = self.registrar(clave, usuario=f"negocio.{n}", correo=f"n{n}@hotel.pe")
+                self.assertRedirects(r, reverse("ofertas:panel_empleador"))
+                self.client.logout()
+                for dato in ("20512345678", f"negocio.{n}"):  # con RUC o con nombre de usuario
+                    r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": dato, "password": clave})
+                    self.assertRedirects(r, reverse("ofertas:panel_empleador"))
+                    self.client.logout()
+
+    def test_mas_de_6_caracteres_no_se_acepta(self):
+        r = self.registrar("abc1234")
+        self.assertContains(r, "como máximo 6 caracteres")
+        self.assertFalse(Usuario.objects.filter(documento="20512345678").exists())
+
+    def test_menos_de_4_y_distintas_muestran_mensaje_claro(self):
+        self.assertContains(self.registrar("ab1"), "al menos 4 caracteres")
+        self.assertContains(self.registrar("abc123", repetir="abc124"), "Las contraseñas no coinciden.")
+
+    def test_campo_limita_a_6_y_tiene_ojo_en_registro_e_ingreso(self):
+        with mock.patch("cuentas.identidad.consultar_ruc", return_value=EMPRESA_SUNAT):
+            self.client.post(reverse("cuentas:registro_empleador"), {"documento": "20512345678"})
+        r = self.client.get(reverse("cuentas:registro_empleador_cuenta"))
+        self.assertContains(r, 'maxlength="6"', count=2)
+        self.assertContains(r, "data-ver-clave", count=2)
+        self.assertContains(r, "De 4 a 6 caracteres")
+        self.assertContains(self.client.get(reverse("cuentas:ingresar_empleador")), "data-ver-clave")
+        self.assertContains(self.client.get(reverse("portada")), "data-ver-clave")
+
+    def test_cuenta_antigua_con_clave_larga_sigue_ingresando(self):
+        empresa = crear_empresa()
+        r = self.client.post(reverse("cuentas:ingresar_empleador"), {"username": "negocio@test.pe", "password": CLAVE})
+        self.assertRedirects(r, reverse("ofertas:panel_empleador"))
+        self.assertEqual(int(self.client.session["_auth_user_id"]), empresa.usuario_id)
+
+    def test_empleador_cambia_a_clave_sencilla_y_moderador_mantiene_reglas(self):
+        empresa = crear_empresa()
+        self.client.force_login(empresa.usuario)
+        r = self.client.post(reverse("cuentas:cambiar_clave"),
+                             {"old_password": CLAVE, "new_password1": "4567", "new_password2": "4567"})
+        self.assertRedirects(r, reverse("cuentas:clave_cambiada"))
+        self.client.logout()
+        self.assertTrue(self.client.login(username="negocio@test.pe", password="4567"))
+        self.client.logout()
+        mod = crear_moderador()
+        self.client.force_login(mod)
+        r = self.client.post(reverse("cuentas:cambiar_clave"),
+                             {"old_password": CLAVE, "new_password1": "4567", "new_password2": "4567"})
+        self.assertEqual(r.status_code, 200)  # al staff se le sigue pidiendo una contraseña segura

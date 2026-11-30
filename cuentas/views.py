@@ -11,7 +11,7 @@ from django.utils import timezone
 from gestion.models import registrar
 from ofertas.models import Postulacion
 from . import identidad
-from .forms import RecuperarForm
+from .forms import CambiarClaveForm, RecuperarForm
 from .forms import (ConfirmarDNIForm, EmpleadorCuentaForm, EmpleadorDocumentoForm, EmpresaForm, IngresarEmpleadorForm,
                     IngresarForm, IngresoDNIForm, PerfilJovenForm, RegistroForm)
 from .models import Empresa, PerfilJoven, Usuario
@@ -354,6 +354,7 @@ def recuperar_contrasena(request):
 
 class CambiarClave(__import__("django.contrib.auth.views", fromlist=["PasswordChangeView"]).PasswordChangeView):
     template_name = "cuentas/cambiar_clave.html"
+    form_class = CambiarClaveForm
 
     def get_success_url(self):
         return reverse("cuentas:clave_cambiada")

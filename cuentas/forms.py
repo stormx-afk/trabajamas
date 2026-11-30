@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -9,6 +9,26 @@ from .models import Empresa, PerfilJoven, Usuario, validar_dni, validar_ruc, val
 
 ACEPTO_LABEL = mark_safe('Acepto los <a href="/terminos-y-privacidad/" target="_blank">términos de uso y la política de privacidad</a> '
                          "y autorizo el tratamiento de mis datos personales según la Ley N.° 29733.")
+
+
+# ---------- Contraseña del empleador: sencilla, de 4 a 6 letras o números ----------
+CLAVE_EMPLEADOR_MIN, CLAVE_EMPLEADOR_MAX = 4, 6
+AYUDA_CLAVE_EMPLEADOR = "De 4 a 6 caracteres. Puedes usar letras, números o ambos."
+
+
+def campo_clave_empleador(label, ayuda=None, autocomplete="new-password"):
+    """Campo de contraseña del empleador: sin reglas de complejidad, máximo 6 caracteres."""
+    return forms.CharField(
+        label=label, help_text=ayuda, strip=False,
+        min_length=CLAVE_EMPLEADOR_MIN, max_length=CLAVE_EMPLEADOR_MAX,
+        error_messages={
+            "required": "Escribe una contraseña.",
+            "min_length": f"La contraseña debe tener al menos {CLAVE_EMPLEADOR_MIN} caracteres.",
+            "max_length": f"La contraseña puede tener como máximo {CLAVE_EMPLEADOR_MAX} caracteres.",
+        },
+        widget=forms.PasswordInput(attrs={"maxlength": str(CLAVE_EMPLEADOR_MAX), "autocomplete": autocomplete,
+                                          "data-ver-clave": ""}),
+    )
 
 
 class IngresarForm(AuthenticationForm):
@@ -184,6 +204,10 @@ class IngresarEmpleadorForm(AuthenticationForm):
         "inactive": "Esta cuenta está bloqueada. Escríbenos si crees que es un error.",
     }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["password"].widget.attrs["data-ver-clave"] = ""
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if not (user.es_empleador or user.es_moderador):
@@ -239,8 +263,8 @@ class EmpleadorCuentaForm(forms.Form):
     whatsapp = forms.CharField(label="WhatsApp", max_length=9, validators=[validar_whatsapp],
                                widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "9XXXXXXXX"}))
     email = forms.EmailField(label="Correo", help_text="Lo usamos para avisarte de nuevos postulantes y para recuperar tu contraseña.")
-    password1 = forms.CharField(label="Crea tu contraseña", widget=forms.PasswordInput, help_text="Mínimo 8 caracteres.")
-    password2 = forms.CharField(label="Repite la contraseña", widget=forms.PasswordInput)
+    password1 = campo_clave_empleador("Crea tu contraseña", AYUDA_CLAVE_EMPLEADOR)
+    password2 = campo_clave_empleador("Repite la contraseña")
     acepto = forms.BooleanField(label=ACEPTO_LABEL)
 
     def __init__(self, *args, persona_natural=False, **kwargs):
@@ -277,14 +301,35 @@ class EmpleadorCuentaForm(forms.Form):
         p1, p2 = d.get("password1"), d.get("password2")
         if p1 and p2 and p1 != p2:
             self.add_error("password2", "Las contraseñas no coinciden.")
-        if p1:
-            try:
-                validate_password(p1)
-            except forms.ValidationError as e:
-                self.add_error("password1", e)
         return d
 
 
 class RecuperarForm(forms.Form):
     dato = forms.CharField(label="Tu RUC, DNI o correo", max_length=150,
                            widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}))
+
+
+class ClaveEmpleadorMixin:
+    """Al recuperar o cambiar la contraseña, el empleador usa la misma regla sencilla del registro.
+    El equipo de staff conserva las reglas normales."""
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        if getattr(user, "es_empleador", False):
+            self.fields["new_password1"] = campo_clave_empleador("Nueva contraseña", AYUDA_CLAVE_EMPLEADOR)
+            self.fields["new_password2"] = campo_clave_empleador("Repite la nueva contraseña")
+            if "old_password" in self.fields:
+                self.fields["old_password"].widget.attrs["data-ver-clave"] = ""
+
+    def validate_password_for_user(self, user, password_field_name="password2"):
+        if getattr(user, "es_empleador", False):
+            return
+        super().validate_password_for_user(user, password_field_name)
+
+
+class NuevaClaveForm(ClaveEmpleadorMixin, SetPasswordForm):
+    pass
+
+
+class CambiarClaveForm(ClaveEmpleadorMixin, PasswordChangeForm):
+    pass
